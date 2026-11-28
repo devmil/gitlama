@@ -11,6 +11,8 @@ MeridianDialog {
     property var payload: ({})
     readonly property string kind: payload.kind ?? "fetch"
     readonly property var remotes: payload.remotes ?? []
+    readonly property var remoteValues: kind === "fetch" && remotes.length > 1
+        ? ["*"].concat(remotes) : remotes
     property string remote: ""
     property string strategy: "fastForwardOnly"
     property bool allowDirty: false
@@ -44,8 +46,11 @@ MeridianDialog {
     function ask(id, value) {
         promptId = id
         payload = value
-        remote = value.initialRemote && (value.remotes ?? []).indexOf(value.initialRemote) >= 0
-            ? value.initialRemote : ((value.remotes ?? [])[0] ?? "")
+        const available = value.remotes ?? []
+        const choices = value.kind === "fetch" && available.length > 1
+            ? ["*"].concat(available) : available
+        remote = value.initialRemote && choices.indexOf(value.initialRemote) >= 0
+            ? value.initialRemote : (choices[0] ?? "")
         strategy = value.initialPullStrategy ?? "fastForwardOnly"
         force = value.initialForce === true
         allowDirty = false
@@ -94,10 +99,11 @@ MeridianDialog {
                 objectName: "transfer-remote"
                 fixedWidth: parent.width
                 label: L10n.t("transferRemote")
-                values: dialog.remotes
+                values: dialog.remoteValues
                 value: dialog.remote
-                valueLabel: value => value.length === 0 ? L10n.t("transferRemote") : value
-                enabled: dialog.remotes.length > 0
+                valueLabel: value => value.length === 0 ? L10n.t("transferRemote")
+                    : value === "*" ? L10n.t("transferAllRemotes") : value
+                enabled: dialog.remoteValues.length > 0
                 onActivated: value => dialog.remote = value
             }
         }

@@ -2556,5 +2556,8 @@
   "operationRemote": "Remote",
   "cloneProgressTitle": "Repository wird geklont",
   "cloneFailedTitle": "Klonen fehlgeschlagen",
-  "cloneProgressHide": "Ausblenden"
+  "cloneProgressHide": "Ausblenden",
+  "transferAllRemotes": "Alle Remotes",
+  "historyCheckoutBranchChoiceTitle": "Branch oder Commit auschecken",
+  "historyCheckoutBranchChoiceIntro": "Wähle einen Branch auf {hash} zum Auschecken oder checke den Commit direkt aus (losgelöster HEAD)."
 }

@@ -9539,5 +9539,18 @@
   "cloneFailedTitle": "Clone failed",
   "@cloneFailedTitle": {"description": "Title of the dialog that shows why a clone failed while repositories are open."},
   "cloneProgressHide": "Hide",
-  "@cloneProgressHide": {"description": "Hides the clone progress dialog; the clone keeps running."}
+  "@cloneProgressHide": {"description": "Hides the clone progress dialog; the clone keeps running."},
+  "transferAllRemotes": "All remotes",
+  "@transferAllRemotes": {"description": "Option in the Fetch dialog remote selector to fetch from all configured remotes."},
+  "historyCheckoutBranchChoiceTitle": "Check out branch or commit",
+  "@historyCheckoutBranchChoiceTitle": {"description": "Title of the dialog shown when double-clicking a commit that has branches pointing to it."},
+  "historyCheckoutBranchChoiceIntro": "Choose a branch pointing to {hash} to check out, or check out the commit directly (detached HEAD).",
+  "@historyCheckoutBranchChoiceIntro": {
+    "description": "Introductory text of the dialog shown when double-clicking a commit that has branches pointing to it.",
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  }
 }

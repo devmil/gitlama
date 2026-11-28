@@ -130,6 +130,36 @@ Item {
         commitMenu.show(item, x, y)
     }
 
+    function checkoutBranchesAt(objectId) {
+        const references = Store.history ? (Store.history.referencesAt(objectId) ?? []) : []
+        const branches = []
+        for (const reference of references) {
+            const entry = reference.entry ?? ({})
+            const commands = entry.commands ?? []
+            const ref = entry.filterReference ?? ""
+            if (commands.indexOf("checkoutBranch") < 0 || entry.current === true)
+                continue
+            if (ref.startsWith("refs/remotes/") && ref.endsWith("/HEAD"))
+                continue
+            branches.push({
+                name: reference.name,
+                target: entry.target ?? objectId,
+                reference: ref,
+            })
+        }
+        return branches
+    }
+
+    function checkoutAt(objectId) {
+        const branches = checkoutBranchesAt(objectId)
+        if (branches.length === 0) {
+            pane.command("checkoutCommit", { initialTarget: objectId })
+            return
+        }
+        commitCheckoutDialogLoader.active = true
+        commitCheckoutDialogLoader.item.ask(objectId, branches)
+    }
+
     function select(objectId, toggle) {
         list.forceActiveFocus()
         if (toggle)
@@ -713,7 +743,7 @@ Item {
                 entranceOrder: pane.syncEntranceIds.indexOf(objectId)
                 entranceKey: entranceOrder >= 0 ? "history-sync-row|" + objectId + "|" + pane.syncEntranceSequence : ""
                 onActivated: (objectId, toggle) => pane.select(objectId, toggle)
-                onDoubleActivated: objectId => pane.command("checkoutCommit", { initialTarget: objectId })
+                onDoubleActivated: objectId => pane.checkoutAt(objectId)
                 onCopyRequested: value => Store.actions.copyText(value, L10n.t("historyObjectIdCopied"))
                 onContextMenuRequested: (objectId, x, y) => pane.showCommitMenu(objectId, historyRow.subject, historyRow, x, y)
             }
@@ -798,6 +828,84 @@ Item {
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: Theme.space.s4
+        }
+    }
+
+    Loader {
+        id: commitCheckoutDialogLoader
+        active: false
+        sourceComponent: Component {
+            MeridianDialog {
+                id: commitCheckoutDialog
+                property string commitId: ""
+                property var branches: []
+                property int selectedIndex: 0
+                readonly property var chosen: selectedIndex >= 0 && selectedIndex < branches.length
+                    ? branches[selectedIndex] : null
+
+                function ask(objectId, list) {
+                    commitId = objectId
+                    branches = list
+                    selectedIndex = 0
+                    open()
+                }
+
+                widthClass: MeridianDialog.Form
+                title: L10n.t("historyCheckoutBranchChoiceTitle")
+                description: L10n.tn("historyCheckoutBranchChoiceIntro", { hash: Labels.shortObjectId(commitId) })
+                submitDisabled: chosen === null
+                onSubmitted: {
+                    const item = chosen
+                    if (!item)
+                        return
+                    close()
+                    pane.command("checkoutBranch", {
+                        initialName: item.name,
+                        initialTarget: item.target,
+                        initialReference: item.reference,
+                    })
+                }
+
+                Column {
+                    width: parent ? parent.width : 0
+                    spacing: Theme.space.s2
+                    Repeater {
+                        model: commitCheckoutDialog.branches
+                        MeridianRadio {
+                            required property int index
+                            required property var modelData
+                            width: parent ? parent.width : 0
+                            text: modelData.name
+                            checked: commitCheckoutDialog.selectedIndex === index
+                            onClicked: commitCheckoutDialog.selectedIndex = index
+                        }
+                    }
+                }
+                actions: [
+                    MeridianButton {
+                        text: L10n.t("cancel")
+                        variant: MeridianButton.Quiet
+                        onClicked: commitCheckoutDialog.reject()
+                    },
+                    MeridianButton {
+                        objectName: "commit-checkout-detached"
+                        text: Commands.dialogTitle(Commands.label("checkoutCommit"))
+                        variant: MeridianButton.Quiet
+                        onClicked: {
+                            const target = commitCheckoutDialog.commitId
+                            commitCheckoutDialog.close()
+                            pane.command("checkoutCommit", { initialTarget: target })
+                        }
+                    },
+                    MeridianButton {
+                        objectName: "commit-checkout-branch"
+                        text: Commands.dialogTitle(Commands.label("checkoutBranch"))
+                        variant: MeridianButton.Primary
+                        enabled: commitCheckoutDialog.chosen !== null
+                        onClicked: commitCheckoutDialog.submit()
+                    }
+                ]
+            }
         }
     }
 }
