@@ -105,6 +105,45 @@ Item {
             tryVerify(() => diff.textOffset > 0, 2000)
         }
 
+        function test_horizontal_wheel_and_gesture_scroll_inside_list() {
+            const diff = makeDiff(60)
+            const view = list(diff)
+            const hHandler = findChild(view, "diff-horizontal-wheel")
+            verify(hHandler !== null, "horizontal WheelHandler lives inside the diff ListView")
+            // Mouse horizontal wheel notch carrying Wayland libinput's small pixelDelta:
+            // must use the full horizontal step from angleDelta, not the 15 px pixelDelta.
+            hHandler.handleHorizontalWheel({
+                angleDelta: Qt.point(-120, 0),
+                pixelDelta: Qt.point(-15, 0),
+                phase: Qt.NoScrollPhase,
+                modifiers: Qt.NoModifier,
+                accepted: true,
+            })
+            verify(diff.textOffset >= 60, "expected full horizontal step, got " + diff.textOffset)
+            const afterNotch = diff.textOffset
+            // Pure horizontal touchpad gesture (ScrollUpdate) follows pixelDelta 1:1.
+            hHandler.handleHorizontalWheel({
+                angleDelta: Qt.point(-30, 0),
+                pixelDelta: Qt.point(-40, 0),
+                phase: Qt.ScrollUpdate,
+                modifiers: Qt.NoModifier,
+                accepted: true,
+            })
+            compare(diff.textOffset, Math.min(diff.maximumOffset, afterNotch + 40))
+            // Diagonal event is left unaccepted so the vertical MeridianWheelScroll owns it once.
+            const diag = {
+                angleDelta: Qt.point(-120, -120),
+                pixelDelta: Qt.point(-20, -20),
+                phase: Qt.ScrollUpdate,
+                modifiers: Qt.NoModifier,
+                accepted: true,
+            }
+            const beforeDiag = diff.textOffset
+            hHandler.handleHorizontalWheel(diag)
+            compare(diag.accepted, false)
+            compare(diff.textOffset, beforeDiag)
+        }
+
         function test_diagonal_swipe_keeps_its_sideways_part() {
             const diff = makeDiff(200)
             const view = list(diff)

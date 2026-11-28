@@ -51,6 +51,7 @@
 
 ## Unreleased Beta
 
+- Horizontal scrolling in diffs now works reliably with horizontal mouse wheels and trackpad swipes.
 - Merging a branch names it in the merge commit again ("Merge branch 'topic'") instead of a commit hash, and the conflict resolver names the branch you merged. Hosts receive a new GitLama helper.
 - The Logbook says what each entry did (Commit, Merge, Stash, …).
 - A clone that fails now says so, and a clone started while repositories are open shows its progress with Cancel in a dialog.
