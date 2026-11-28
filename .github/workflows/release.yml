@@ -79,9 +79,8 @@ jobs:
             [[ -z "$release_tmp" ]] || rm -rf -- "$release_tmp"
           }
           trap cleanup EXIT
-          ./scripts/install-rustup-unix.sh
+          ./scripts/install-rustup-unix.sh "$RUST_VERSION" --profile minimal --component rustfmt,clippy
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
           plan="$(python3 scripts/release.py plan --bump '${{ inputs.bump }}' --channel '${{ inputs.channel }}')"
           mode="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["mode"])' <<<"$plan")"
           if [[ "$mode" != recover ]]; then
@@ -184,9 +183,8 @@ jobs:
           GITLAMA_SOURCE_COMMIT: ${{ needs.prepare.outputs.revision }}
         run: |
           set -euo pipefail
-          ./scripts/install-rustup-unix.sh
+          ./scripts/install-rustup-unix.sh "$RUST_VERSION" --profile minimal
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-          rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup target add --toolchain "$RUST_VERSION" \
             aarch64-apple-darwin x86_64-apple-darwin
           for target in macos-arm64 macos-x86_64; do
@@ -301,9 +299,8 @@ jobs:
             -s -k "$keychain_password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain" "${original_keychains[@]}"
           security find-identity -v -p codesigning "$keychain" | grep -qF "$CODESIGN_IDENTITY"
-          ./scripts/install-rustup-unix.sh
+          ./scripts/install-rustup-unix.sh "$RUST_VERSION" --profile minimal
           export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-          rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup target add --toolchain "$RUST_VERSION" aarch64-apple-darwin
           python3 scripts/package.py dmg --sign --notarize
           python3 scripts/qualify-macos-package.py "dist/GitLama-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.build }}-macos-arm64.dmg" \

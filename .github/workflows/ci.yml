@@ -142,9 +142,7 @@ jobs:
         if: ${{ matrix.platform != 'windows' }}
         shell: bash
         run: |
-          ./scripts/install-rustup-unix.sh
-          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy --target ${{ matrix.target }}
+          ./scripts/install-rustup-unix.sh "$RUST_VERSION" --profile minimal --component rustfmt,clippy --target ${{ matrix.target }}
       - name: Prepare Rust on Windows
         if: ${{ matrix.platform == 'windows' }}
         shell: pwsh
