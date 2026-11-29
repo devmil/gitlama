@@ -14,12 +14,13 @@ T.RadioButton {
                     : hovered ? Theme.brighten(Theme.colors.accent, Theme.colors.inkOnAccent) : Theme.colors.accent)
         : down ? Theme.pressed(Theme.colors.paneHover) : hovered ? Theme.colors.paneHover : Theme.colors.pane
     property real _dot: checked ? 1 : 0
+    readonly property bool _hasLabel: text.length > 0 || description.length > 0
 
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
-    spacing: Metrics.checkboxLabelOffset
+    spacing: Theme.space.s4
     padding: 0
-    leftPadding: Metrics.checkboxSize + spacing
+    leftPadding: Metrics.checkboxSize + (_hasLabel ? spacing : 0)
     implicitWidth: implicitContentWidth + leftPadding
     implicitHeight: Math.max(Theme.size.minTarget, Metrics.checkboxSize, implicitContentHeight)
 

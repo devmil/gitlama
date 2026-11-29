@@ -11,12 +11,13 @@ T.CheckBox {
     property string description
     readonly property bool on: checkState !== Qt.Unchecked
     readonly property bool mixed: checkState === Qt.PartiallyChecked
+    readonly property bool _hasLabel: text.length > 0 || description.length > 0
 
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
-    spacing: Metrics.checkboxLabelOffset
+    spacing: Theme.space.s4
     padding: 0
-    leftPadding: Metrics.checkboxSize + spacing
+    leftPadding: Metrics.checkboxSize + (_hasLabel ? spacing : 0)
     implicitWidth: implicitContentWidth + leftPadding
     implicitHeight: Math.max(Theme.size.minTarget, Metrics.checkboxSize, implicitContentHeight)
 

@@ -54,6 +54,7 @@
 
 ## Unreleased Beta
 
+- Meridian `fc642b5`: `MeridianCheckbox` and `MeridianRadio` now separate their indicator from their label by `Theme.space.s4` (8 px) instead of `Metrics.checkboxLabelOffset` (1 px), fixing cramped labels next to checkboxes and radio buttons.
 - Add an "All remotes" (`git fetch --all`) option to the Fetch dialog when a repository has more than one remote (and fix `transfer::build_plan` so `remote: Some("*")` is accepted for `Fetch` instead of failing remote-name validation). Raises the remote helper to version 30, so hosts receive a new helper.
 - Double-clicking a commit in History that has non-current branches pointing to it now presents a dialog to choose one of those branches to check out (or check out the commit directly as detached HEAD).
 - Horizontal scrolling in `DiffView` now catches purely horizontal wheel and trackpad events inside the diff `ListView` (before `Flickable::wheelEvent()` can swallow events carrying Wayland `pixelDelta` or scroll phases) and routes them through `MeridianWheelScroll.handleWheel`, fixing horizontal thumb wheels (such as MX Master 3) and pure-horizontal trackpad swipes.

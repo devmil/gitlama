@@ -51,6 +51,7 @@
 
 ## Unreleased Beta
 
+- Checkboxes and radio buttons now have proper spacing between the control and their text label.
 - Fetch now offers an "All remotes" option when a repository has more than one remote. Hosts receive a new GitLama helper.
 - Double-clicking a commit in History that has branches pointing to it now lets you choose which branch to check out instead of only offering a detached commit checkout.
 - Horizontal scrolling in diffs now works reliably with horizontal mouse wheels and trackpad swipes.
