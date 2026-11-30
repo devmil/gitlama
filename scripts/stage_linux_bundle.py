@@ -113,9 +113,12 @@ def copy_module(source: Path, destination: Path) -> None:
             shutil.copy2(item, destination / item.name)
 
 
-def needed(elf: Path) -> list[Path]:
+def needed(elf: Path, qt_libs: Path) -> list[Path]:
+    env = dict(os.environ)
+    existing = env.get("LD_LIBRARY_PATH", "")
+    env["LD_LIBRARY_PATH"] = f"{qt_libs}:{existing}" if existing else str(qt_libs)
     paths = []
-    for line in run(["ldd", str(elf)]).splitlines():
+    for line in subprocess.check_output(["ldd", str(elf)], text=True, env=env).splitlines():
         match = re.search(r"=>\s+(/\S+)", line)
         if match:
             paths.append(Path(match.group(1)))
@@ -190,7 +193,7 @@ def main() -> int:
     queue = list(elves)
     while queue:
         elf = queue.pop()
-        for dependency in needed(elf):
+        for dependency in needed(elf, qt_libs):
             if BUNDLED_LIBRARIES.match(dependency.name) and dependency.name not in bundled:
                 bundled[dependency.name] = dependency
                 target = out / "lib" / dependency.name
