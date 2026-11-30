@@ -117,7 +117,18 @@ def cargo_build(target: str | None = None) -> Path:
                  "--manifest-path", ROOT / "rust-core/Cargo.toml", "-p", "gitlama"]
     if target:
         arguments += ["--target", target]
-    run(*arguments)
+    environment = dict(os.environ)
+    if platform.system() != "Windows":
+        root = str(ROOT.resolve())
+        cargo_home = str(Path(environment.get("CARGO_HOME", Path.home() / ".cargo")).resolve())
+        c_remap = f"-ffile-prefix-map={root}=. -fmacro-prefix-map={root}=."
+        for variable in ("CFLAGS", "CXXFLAGS"):
+            existing = environment.get(variable, "").strip()
+            environment[variable] = f"{existing} {c_remap}".strip()
+        rust_remap = f"--remap-path-prefix={root}=. --remap-path-prefix={cargo_home}=/cargo"
+        existing_rustflags = environment.get("RUSTFLAGS", "").strip()
+        environment["RUSTFLAGS"] = f"{existing_rustflags} {rust_remap}".strip()
+    run(*arguments, environment=environment)
     directory = ROOT / "rust-core/target" / (target or "") / "release"
     return directory / ("gitlama.exe" if platform.system() == "Windows" else "gitlama")
 
