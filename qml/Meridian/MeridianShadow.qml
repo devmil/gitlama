@@ -6,6 +6,12 @@ import QtQuick.Effects
 // behind a rounded rectangle of the same size. Hard rings (no blur) are drawn
 // as crisp outlines; blurred layers use RectangularShadow, a signed-distance
 // shadow that needs no offscreen pass.
+//
+// Qt (6.9 to at least 6.12) never frees a RectangularShadow's internal
+// ShaderEffect: its private constructor creates it before the item exists, so
+// it has no QObject parent. Every blurred layer that is destroyed leaks it,
+// shown or not. Keep shadows on long-lived items, and build surfaces that come
+// and go (menus, rows of a rebuilt list) only when they are needed.
 Item {
     id: root
 

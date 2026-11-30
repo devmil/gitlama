@@ -51,6 +51,9 @@
 
 ## Unreleased Beta
 
+- GitLama no longer uses more and more memory as you switch between repository tabs.
+- Opening a repository that is already open, with Open repository or by dropping its folder on the window, now switches straight to its tab without briefly opening it a second time.
+
 ## [1.0.0-beta.1] - 2026-11-30
 
 - Fixed a rare stall where opening a commit or previewing a revert could wait indefinitely for Git to answer. Hosts receive a new GitLama helper.

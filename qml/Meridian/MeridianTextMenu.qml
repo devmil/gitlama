@@ -17,7 +17,12 @@ Item {
     readonly property var field: target
     /// Read-only text offers Copy and Select All only.
     property bool readOnly: field ? field.readOnly === true : true
-    readonly property bool opened: menu.opened
+    readonly property bool opened: menu !== null && menu.opened
+    /// The menu, built the first time it opens: most text never opens its
+    /// menu, and a menu's surface holds a RectangularShadow, which Qt never
+    /// frees (see MeridianShadow). Views that rebuild their rows, such as a
+    /// Repeater over a new array, would otherwise leak one menu per row.
+    property MeridianMenu menu: null
 
     /// The actions that apply now, in menu order.
     function actions() {
@@ -55,6 +60,8 @@ Item {
         const available = actions()
         if (available.length === 0)
             return
+        if (!menu)
+            menu = menuComponent.createObject(textMenu)
         while (menu.count > 0)
             menu.takeItem(0).destroy()
         for (const action of available) {
@@ -81,9 +88,11 @@ Item {
         onTapped: eventPoint => textMenu.open(eventPoint.position.x, eventPoint.position.y)
     }
 
-    MeridianMenu {
-        id: menu
-        nativeMenu: true
+    Component {
+        id: menuComponent
+        MeridianMenu {
+            nativeMenu: true
+        }
     }
 
     Component {

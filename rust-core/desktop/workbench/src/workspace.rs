@@ -853,8 +853,22 @@ impl WorkspaceService {
         Ok(Some(state))
     }
 
-    /// Opens the repository at `path` in a new tab.
+    /// Opens the repository at `path` in a new tab, or activates the tab that already shows it.
     pub async fn open(self: &Rc<Self>, path: String) -> SessionResult<SessionState> {
+        self.ensure_active()?;
+        // A path that names an open tab's worktree root activates that tab without opening a
+        // second session first. Any other path (a subfolder, a link Git resolves differently)
+        // opens normally and is matched against the open tabs once Git has named its root.
+        let lookup = path.clone();
+        let canonical = rt::blocking(move || std::fs::canonicalize(lookup).ok()).await;
+        if let Some(canonical) = canonical {
+            let identity =
+                gitlama_application::domain::path_identity::native_path_identity(&canonical);
+            if let Some((tab_id, session)) = self.open_tab_showing(&identity) {
+                self.activate_tab(tab_id);
+                return Ok(session);
+            }
+        }
         let sessions = Rc::clone(&self.sessions);
         let start = path.clone();
         self.open_tab(
@@ -866,6 +880,15 @@ impl WorkspaceService {
             move |generation| sessions.open(start, generation),
         )
         .await
+    }
+
+    /// The open tab, with its session, whose repository has the local worktree root `identity`.
+    fn open_tab_showing(&self, identity: &NativePathIdentity) -> Option<(u64, SessionState)> {
+        self.inner.borrow().tabs.iter().find_map(|tab| {
+            let session = tab.session.as_ref()?;
+            let root = &session.snapshot.identity.as_ref()?.worktree_root;
+            (root == identity).then(|| (tab.id, session.clone()))
+        })
     }
 
     /// Opens a known repository, or activates its tab.
@@ -3132,4 +3155,168 @@ fn history_projection_changed(
                 && left.subject == right.subject
         });
     !(branches && remotes && tags && stashes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend::lifecycle::LocalLifecycle;
+    use crate::backend::{LocalCalls, SessionCalls};
+    use crate::session::OpenedSession;
+    use crate::view_cache::NoViewCache;
+    use gitlama_contract::dto::NativeRepositoryEvent;
+    use std::path::{Path, PathBuf};
+    use std::time::Instant;
+
+    /// The local lifecycle, counting the sessions it opens.
+    struct Counting {
+        local: LocalLifecycle,
+        opens: Rc<Cell<u32>>,
+    }
+
+    impl SessionLifecycle for Counting {
+        fn open(
+            &self,
+            path: String,
+            generation: u64,
+        ) -> LocalBoxFuture<'static, SessionResult<OpenedSession>> {
+            self.opens.set(self.opens.get() + 1);
+            self.local.open(path, generation)
+        }
+        fn open_identity(
+            &self,
+            identity: NativePathIdentity,
+            generation: u64,
+        ) -> LocalBoxFuture<'static, SessionResult<OpenedSession>> {
+            self.opens.set(self.opens.get() + 1);
+            self.local.open_identity(identity, generation)
+        }
+        fn initialize(
+            &self,
+            path: String,
+            generation: u64,
+            initial_branch: String,
+            bare: bool,
+        ) -> LocalBoxFuture<'static, SessionResult<OpenedSession>> {
+            self.local
+                .initialize(path, generation, initial_branch, bare)
+        }
+        fn events(
+            &self,
+            identity: SessionIdentity,
+            maximum_events: u32,
+        ) -> LocalBoxFuture<'static, SessionResult<Vec<NativeRepositoryEvent>>> {
+            self.local.events(identity, maximum_events)
+        }
+        fn refresh(&self, identity: SessionIdentity) -> LocalBoxFuture<'static, SessionResult<()>> {
+            self.local.refresh(identity)
+        }
+        fn close(&self, identity: SessionIdentity) -> LocalBoxFuture<'static, SessionResult<bool>> {
+            self.local.close(identity)
+        }
+    }
+
+    fn git(directory: &Path, args: &[&str]) {
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(directory)
+            .args(args)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .status()
+            .expect("git runs");
+        assert!(status.success());
+    }
+
+    fn repository() -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "gitlama-workspace-open-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        git(&root, &["init", "--quiet"]);
+        git(&root, &["config", "user.name", "GitLama Test"]);
+        git(&root, &["config", "user.email", "test@example.invalid"]);
+        std::fs::write(root.join("tracked.txt"), "initial\n").unwrap();
+        git(&root, &["add", "tracked.txt"]);
+        git(&root, &["commit", "--quiet", "-m", "initial"]);
+        root
+    }
+
+    fn run<T: 'static>(runtime: &rt::Runtime, future: impl Future<Output = T> + 'static) -> T {
+        let result = Rc::new(RefCell::new(None));
+        let out = Rc::clone(&result);
+        rt::spawn_detached(async move {
+            *out.borrow_mut() = Some(future.await);
+        });
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while result.borrow().is_none() {
+            assert!(Instant::now() < deadline, "timed out");
+            runtime.run_until_stalled();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        result.borrow_mut().take().unwrap()
+    }
+
+    #[test]
+    fn opening_an_open_repository_activates_its_tab_without_a_second_session() {
+        let runtime = rt::Runtime::install();
+        let root = repository();
+        let calls: Rc<dyn SessionCalls> = Rc::new(LocalCalls);
+        let notifier = Notifier::new();
+        let opens = Rc::new(Cell::new(0));
+        let workspace = WorkspaceService::new(
+            Rc::new(Counting {
+                local: LocalLifecycle {
+                    calls: Rc::clone(&calls),
+                },
+                opens: Rc::clone(&opens),
+            }),
+            HistoryService::new(calls, notifier.clone()),
+            None,
+            Rc::new(NoViewCache),
+            Rc::new(NoRemotes),
+            notifier,
+        );
+        let path = root.to_string_lossy().into_owned();
+        let first = run(&runtime, {
+            let workspace = Rc::clone(&workspace);
+            let path = path.clone();
+            async move { workspace.open(path).await }
+        })
+        .expect("the repository opens");
+        assert_eq!(opens.get(), 1);
+        let chooser = workspace.add_repository_chooser();
+        assert_eq!(workspace.active_tab_id(), Some(chooser));
+
+        // The same root, also spelled with a trailing `/.`, activates the open tab.
+        for spelling in [path.clone(), format!("{path}/.")] {
+            let again = run(&runtime, {
+                let workspace = Rc::clone(&workspace);
+                async move { workspace.open(spelling).await }
+            })
+            .expect("the open tab activates");
+            assert_eq!(again.identity, first.identity);
+        }
+        assert_eq!(opens.get(), 1, "no second session was opened");
+        let state = workspace.workspace();
+        let open_tabs: Vec<_> = state
+            .tabs
+            .iter()
+            .filter(|tab| tab.session.is_some())
+            .collect();
+        assert_eq!(open_tabs.len(), 1);
+        assert_eq!(state.active_tab_id, Some(open_tabs[0].id));
+
+        run(&runtime, {
+            let workspace = Rc::clone(&workspace);
+            async move { workspace.close().await }
+        });
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

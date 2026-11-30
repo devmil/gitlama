@@ -54,6 +54,9 @@
 
 ## Unreleased Beta
 
+- Fix a memory leak when switching repository tabs. The commit summary's details list (`MeridianPropertyList`) rebuilds its rows for each shown commit, and every row's selectable value built a text menu up front, whose surface holds a `RectangularShadow`. Qt never frees that effect's internal `ShaderEffect`, so each tab switch leaked about 60 KiB; the Linux release soak failed `steady-rss-slope` at 68 KiB/s. Meridian (`8feb125`) now builds a text menu only when it first opens, which brings the soak to about 33 KiB/s. The Linux release script also gives the stage back to its owner after the Arch packaging step, so a failed qualification uploads its reports again. The remote helper keeps its version.
+- Opening a repository that already has a tab through Open repository, a dropped folder or a command-line path activates that tab without opening a second session first. `WorkspaceService::open` now matches the canonicalized path against the open tabs' worktree roots before opening; other paths still open and are matched once Git names their root. Before, each repeat opened a full session (discovery, watcher, status and history) and a transient tab, then closed them again. The remote helper keeps its version.
+
 ## [1.0.0-beta.1] - 2026-11-30
 
 - Bump `devmil-git` to `f59e034`: fix a lost-wakeup race in the repository worker where a read enqueued right after an empty poll could leave the worker sleeping indefinitely until timeout. Raises the remote helper to version 32, so hosts receive a new helper.

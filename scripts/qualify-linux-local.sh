@@ -214,11 +214,14 @@ fi
     set -euo pipefail
     for attempt in 1 2 3 4 5; do pacman -Sy --noconfirm --needed python binutils && break; sleep 15; done
     useradd --create-home builder
+    # Hand the stage back to its owner afterwards: a root-owned 0700 stage
+    # locks the runner out of the reports and of removing the stage.
+    stage_owner="$(stat -c %u:%g /work)"
     chown -R builder /work
     su builder -c "env SOURCE_DATE_EPOCH=0 GITLAMA_REMOTE_HELPER_DIR=$GITLAMA_REMOTE_HELPER_DIR \
       GITLAMA_REQUIRE_REMOTE_HELPER=$GITLAMA_REQUIRE_REMOTE_HELPER GITLAMA_SOURCE_COMMIT=$GITLAMA_SOURCE_COMMIT \
       python3 scripts/package.py pkg.tar.zst --skip-build"
-    chown -R 0:0 /work
+    chown -R "$stage_owner" /work
   '
 
 "$CONTAINER_ENGINE" run --rm \
