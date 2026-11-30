@@ -51,6 +51,7 @@
 
 ## Unreleased Beta
 
+- Fixed a rare stall where opening a commit or previewing a revert could wait indefinitely for Git to answer. Hosts receive a new GitLama helper.
 - Searching inside diffs now works in Changes as well as History, searches automatically as you type, and hunk navigation in Changes now jumps to the current file's hunks. Hosts receive a new GitLama helper.
 - Checkboxes and radio buttons now have proper spacing between the control and their text label.
 - Fetch now offers an "All remotes" option when a repository has more than one remote. Hosts receive a new GitLama helper.
