@@ -34,6 +34,7 @@ RUN apt-get update -qq \
         libexpat1-dev \
         libfuse2 \
         libdbus-1-3 \
+        libdbus-1-dev \
         libegl1 \
         libfontconfig1 \
         libgl-dev \

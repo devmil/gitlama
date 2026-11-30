@@ -375,6 +375,23 @@ class DebugSymbolsTest(unittest.TestCase):
         with patch.object(sys, 'argv', argv), self.assertRaisesRegex(SymbolError, 'archive_directory_missing'):
             retention.main()
 
+    def test_windows_windeployqt_vendor_gaps_exclude_first_party_binaries(self):
+        for name in ('dxcompiler.dll', 'dxil.dll', 'vc_redist.x64.exe', 'D3DCompiler_47.dll'):
+            self.assertEqual(collector.vendor_gap(name), 'microsoft_symbols_external')
+        for relative in (
+            'platforms/qwindows.dll',
+            'platforms/qoffscreen.dll',
+            'imageformats/qsvg.dll',
+            'iconengines/qsvgicon.dll',
+            'generic/qtuiotouchplugin.dll',
+            'networkinformation/qnetworklistmanager.dll',
+            'qmltooling/qmldbg_tcp.dll',
+            'tls/qschannelbackend.dll',
+        ):
+            self.assertEqual(collector.vendor_gap(relative), 'qt_prebuilt_symbols_external')
+        self.assertIsNone(collector.vendor_gap('gitlama.exe'))
+        self.assertIsNone(collector.vendor_gap('gitlama'))
+
 
 if __name__ == '__main__':
     unittest.main()

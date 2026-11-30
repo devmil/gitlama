@@ -27,16 +27,27 @@ VENDOR_GAPS = {
     'Autoupdate': 'vendor_symbols_not_in_resolved_package',
     'Updater': 'vendor_symbols_not_in_resolved_package',
     'D3DCompiler_47.dll': 'microsoft_symbols_external',
+    'dxcompiler.dll': 'microsoft_symbols_external',
+    'dxil.dll': 'microsoft_symbols_external',
+    'vc_redist.x64.exe': 'microsoft_symbols_external',
     'vcruntime140.dll': 'microsoft_symbols_external',
     'vcruntime140_1.dll': 'microsoft_symbols_external',
     'msvcp140.dll': 'microsoft_symbols_external',
 }
+VENDOR_GAPS_LOWER = {key.lower(): value for key, value in VENDOR_GAPS.items()}
 
 
 # Qt's prebuilt release (libraries, frameworks, plugins and QML module
 # plugins) ships without DWARF; its symbols are Qt's own debug archives.
 QT_RUNTIME = re.compile(
     r'^(lib)?(Qt6\w*|icu\w+|double-conversion|md4c|b2)(\.so[.0-9]*|\.dll)?$|^Qt\w+$|^opengl32sw\.dll$')
+# Linux and macOS place Qt plugins under plugins/ or PlugIns/; windeployqt
+# places plugin category directories directly beside gitlama.exe.
+QT_PLUGIN_DIRS = frozenset({
+    'plugins', 'PlugIns', 'qml',
+    'generic', 'iconengines', 'imageformats', 'networkinformation',
+    'platforms', 'platformthemes', 'qmltooling', 'styles', 'tls',
+})
 
 
 def vendor_gap(relative: str) -> str | None:
@@ -45,12 +56,12 @@ def vendor_gap(relative: str) -> str | None:
         return 'vendor_symbols_not_in_resolved_package'
     name = Path(relative).name
     if (any(part.endswith('.framework') and part.startswith('Qt') for part in parts)
-            or any(part in ('plugins', 'PlugIns', 'qml') for part in parts)
+            or any(part in QT_PLUGIN_DIRS for part in parts)
             or QT_RUNTIME.match(name)):
         return 'qt_prebuilt_symbols_external'
     if name.startswith('libswift') and name.endswith('.dylib'):
         return 'apple_swift_runtime_symbols_external'
-    return VENDOR_GAPS.get(name)
+    return VENDOR_GAPS.get(name) or VENDOR_GAPS_LOWER.get(name.lower())
 
 
 def command(*args):
