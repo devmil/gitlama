@@ -176,5 +176,72 @@ Item {
             diff.scrollText(1e6)
             compare(diff.textOffset, 0)
         }
+
+        Component {
+            id: diffFindHarness
+            Item {
+                width: 480; height: 40
+                property alias findBar: findBar
+                property alias fakeSearcher: fakeSearcher
+                property var positioned: []
+                QtObject {
+                    id: fakeSearcher
+                    property var calls: []
+                    signal diffSearched(string query, bool caseSensitive, var rows)
+                    function searchDiff(query, caseSensitive) {
+                        calls.push({ query: query, caseSensitive: caseSensitive })
+                        const rows = caseSensitive ? [4] : [4, 12, 20]
+                        diffSearched(query, caseSensitive, rows)
+                    }
+                }
+                QtObject {
+                    id: fakeView
+                    property var searchMatches: []
+                    property int currentSearch: -1
+                    function positionAt(row) { positioned.push(row) }
+                }
+                DiffFind {
+                    id: findBar
+                    width: parent.width
+                    searcher: fakeSearcher
+                    view: fakeView
+                    diffKey: "file.txt:unstaged"
+                }
+            }
+        }
+
+        function test_diff_find_searches_live_and_steps_through_matches() {
+            const harness = createTemporaryObject(diffFindHarness, root)
+            const find = harness.findBar
+            find.searchField.text = "needle"
+            find.edited("needle")
+            tryVerify(() => harness.fakeSearcher.calls.length === 1, 1000)
+            compare(find.matchCount, 3)
+            compare(find.currentMatch, 0)
+            compare(find.view.searchMatches, [4, 12, 20])
+            compare(find.view.currentSearch, 4)
+            compare(harness.positioned[harness.positioned.length - 1], 4)
+
+            find.next()
+            compare(find.currentMatch, 1)
+            compare(find.view.currentSearch, 12)
+            find.previous()
+            compare(find.currentMatch, 0)
+            compare(find.view.currentSearch, 4)
+            find.previous()
+            compare(find.currentMatch, 2)
+            compare(find.view.currentSearch, 20)
+
+            find.caseSensitiveToggled(true)
+            compare(harness.fakeSearcher.calls.length, 2)
+            compare(find.matchCount, 1)
+            compare(find.view.currentSearch, 4)
+
+            find.searchField.text = ""
+            find.edited("")
+            compare(find.matchCount, 0)
+            compare(find.view.searchMatches.length, 0)
+            compare(find.view.currentSearch, -1)
+        }
     }
 }

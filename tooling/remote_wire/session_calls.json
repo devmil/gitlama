@@ -138,8 +138,10 @@
     "repository_session_transfer_resolve_host_key",
     "repository_session_tree",
     "repository_session_working_change_source",
+    "repository_session_working_diff_hunks",
     "repository_session_working_diff_load",
     "repository_session_working_diff_page",
+    "repository_session_working_diff_search",
     "repository_session_working_image_diff"
   ]
 }

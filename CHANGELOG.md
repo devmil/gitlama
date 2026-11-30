@@ -54,6 +54,7 @@
 
 ## Unreleased Beta
 
+- Fix search (and hunk navigation) in working diffs: add `repository_session_working_diff_search` and `repository_session_working_diff_hunks` reading `session.staging.projection` and dispatch `DiffDocument::search` / `DiffDocument::hunks` by `NativeDiffSyntaxOrigin`, instead of querying the committed diff projection. `DiffFind` also now triggers a debounced live search as you type (and shows its searching indicator) in addition to immediate Enter/Shift+Enter navigation. Raises the remote helper to version 31, so hosts receive a new helper.
 - Meridian `fc642b5`: `MeridianCheckbox` and `MeridianRadio` now separate their indicator from their label by `Theme.space.s4` (8 px) instead of `Metrics.checkboxLabelOffset` (1 px), fixing cramped labels next to checkboxes and radio buttons.
 - Add an "All remotes" (`git fetch --all`) option to the Fetch dialog when a repository has more than one remote (and fix `transfer::build_plan` so `remote: Some("*")` is accepted for `Fetch` instead of failing remote-name validation). Raises the remote helper to version 30, so hosts receive a new helper.
 - Double-clicking a commit in History that has non-current branches pointing to it now presents a dialog to choose one of those branches to check out (or check out the commit directly as detached HEAD).

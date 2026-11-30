@@ -2,12 +2,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Meridian
 
-// Find in a diff: Enter searches the whole
-// diff in Rust and shows the first match (Shift+Enter the last); Enter again
-// and the buttons step through the matches, wrapping around. A changed
-// query or case setting searches again. `searcher` is the bridge that owns
-// the diff (searchDiff, diffSearched); `view` the DiffView it scrolls and
-// marks.
+// Find in a diff: typing searches the whole diff in Rust after a short
+// debounce, and Enter searches immediately or steps to the next match
+// (Shift+Enter to the previous), wrapping around. A changed query or case
+// setting searches again. `searcher` is the bridge that owns the diff
+// (searchDiff, diffSearched); `view` the DiffView it scrolls and marks.
 MeridianFindBar {
     id: find
 
@@ -26,13 +25,22 @@ MeridianFindBar {
     nextLabel: L10n.t("diffNextMatch")
     caseSensitiveLabel: L10n.t("diffCaseSensitive")
     clearLabel: L10n.t("searchClear")
+    searchingLabel: L10n.t("findSearching")
     noMatchesLabel: text === searchedQuery && caseSensitive === searchedCase ? L10n.t("findNoMatches") : ""
     positionText: (current, total) => L10n.tn("findMatchPosition", { current: current, total: total })
     countText: total => L10n.tn("findMatchCount", { count: total })
     caseSensitiveShown: true
     matchCount: matches.length
 
+    Timer {
+        id: debounce
+        interval: GitLamaLayout.detailDebounce
+        onTriggered: if (find.text.length > 0) find.run(false)
+    }
+
     function clear() {
+        debounce.stop()
+        searching = false
         matches = []
         currentMatch = -1
         searchedQuery = ""
@@ -51,12 +59,15 @@ MeridianFindBar {
             view.positionAt(matches[currentMatch])
     }
     function run(backwards) {
+        debounce.stop()
         if (!searcher)
             return
         pendingBackwards = backwards
+        searching = true
         searcher.searchDiff(text, caseSensitive)
     }
     function activate(backwards) {
+        debounce.stop()
         if (text.length === 0) {
             clear()
             return
@@ -69,8 +80,19 @@ MeridianFindBar {
         show()
     }
 
-    onDiffKeyChanged: if (text.length > 0) clear()
-    onEdited: value => { if (value.length === 0) clear() }
+    onDiffKeyChanged: if (text.length > 0 || matches.length > 0 || searching) clear()
+    onEdited: value => {
+        if (value.length === 0) {
+            clear()
+            return
+        }
+        if (value !== searchedQuery) {
+            matches = []
+            currentMatch = -1
+            searchedQuery = ""
+        }
+        debounce.restart()
+    }
     onNext: activate(false)
     onPrevious: activate(true)
     onCaseSensitiveToggled: value => {
@@ -84,6 +106,7 @@ MeridianFindBar {
         function onDiffSearched(query, caseSensitive, rows) {
             if (query !== find.text || caseSensitive !== find.caseSensitive)
                 return
+            find.searching = false
             if (rows === null) {
                 find.clear()
                 return

@@ -252,6 +252,51 @@ pub fn repository_session_diff_selection_patch(
     }
 }
 
+fn diff_projection_search(
+    diff: Option<&DiffProjection>,
+    request_id: u64,
+    query: &[u8],
+    case_sensitive: bool,
+    maximum_matches: u32,
+) -> NativeDiffSearchResult {
+    let Some(diff) = diff else {
+        return diff_search_failure(request_id, NativeRepositoryFailureKind::InvalidOptions);
+    };
+    if diff.request_id != request_id {
+        return diff_search_failure(request_id, NativeRepositoryFailureKind::StaleGeneration);
+    }
+    let (matches, total_matches, truncated) =
+        diff.search(query, case_sensitive, maximum_matches as usize);
+    NativeDiffSearchResult {
+        request_id,
+        matches,
+        total_matches,
+        truncated,
+        failure: None,
+    }
+}
+
+fn diff_projection_hunks(
+    diff: Option<&DiffProjection>,
+    request_id: u64,
+    maximum_positions: u32,
+) -> NativeDiffPositionsResult {
+    let Some(diff) = diff else {
+        return diff_positions_failure(request_id, NativeRepositoryFailureKind::InvalidOptions);
+    };
+    if diff.request_id != request_id {
+        return diff_positions_failure(request_id, NativeRepositoryFailureKind::StaleGeneration);
+    }
+    let (positions, total_positions, truncated) = diff.hunk_positions(maximum_positions as usize);
+    NativeDiffPositionsResult {
+        request_id,
+        positions,
+        total_positions,
+        truncated,
+        failure: None,
+    }
+}
+
 #[must_use]
 pub fn repository_session_diff_search(
     session_id: u64,
@@ -274,21 +319,48 @@ pub fn repository_session_diff_search(
         Ok(session) => session,
         Err(kind) => return diff_search_failure(request_id, kind),
     };
-    let Some(diff) = session.diff.projection.as_ref() else {
-        return diff_search_failure(request_id, NativeRepositoryFailureKind::InvalidOptions);
-    };
-    if diff.request_id != request_id {
-        return diff_search_failure(request_id, NativeRepositoryFailureKind::StaleGeneration);
-    }
-    let (matches, total_matches, truncated) =
-        diff.search(&query, case_sensitive, maximum_matches as usize);
-    NativeDiffSearchResult {
+    diff_projection_search(
+        session.diff.projection.as_ref(),
         request_id,
-        matches,
-        total_matches,
-        truncated,
-        failure: None,
+        &query,
+        case_sensitive,
+        maximum_matches,
+    )
+}
+
+#[must_use]
+pub fn repository_session_working_diff_search(
+    session_id: u64,
+    generation: u64,
+    request_id: u64,
+    query: Vec<u8>,
+    case_sensitive: bool,
+    maximum_matches: u32,
+) -> NativeDiffSearchResult {
+    if request_id == 0
+        || query.is_empty()
+        || query.len() > 1024
+        || maximum_matches == 0
+        || maximum_matches > 10_000
+    {
+        return diff_search_failure(request_id, NativeRepositoryFailureKind::InvalidOptions);
     }
+    let sessions = lock_sessions();
+    let session = match sessions.session(SessionKey::new(session_id, generation)) {
+        Ok(session) => session,
+        Err(kind) => return diff_search_failure(request_id, kind),
+    };
+    diff_projection_search(
+        session
+            .staging
+            .projection
+            .as_ref()
+            .map(|staging| &staging.projection),
+        request_id,
+        &query,
+        case_sensitive,
+        maximum_matches,
+    )
 }
 
 #[must_use]
@@ -306,20 +378,37 @@ pub fn repository_session_diff_hunks(
         Ok(session) => session,
         Err(kind) => return diff_positions_failure(request_id, kind),
     };
-    let Some(diff) = session.diff.projection.as_ref() else {
-        return diff_positions_failure(request_id, NativeRepositoryFailureKind::InvalidOptions);
-    };
-    if diff.request_id != request_id {
-        return diff_positions_failure(request_id, NativeRepositoryFailureKind::StaleGeneration);
-    }
-    let (positions, total_positions, truncated) = diff.hunk_positions(maximum_positions as usize);
-    NativeDiffPositionsResult {
+    diff_projection_hunks(
+        session.diff.projection.as_ref(),
         request_id,
-        positions,
-        total_positions,
-        truncated,
-        failure: None,
+        maximum_positions,
+    )
+}
+
+#[must_use]
+pub fn repository_session_working_diff_hunks(
+    session_id: u64,
+    generation: u64,
+    request_id: u64,
+    maximum_positions: u32,
+) -> NativeDiffPositionsResult {
+    if request_id == 0 || maximum_positions == 0 || maximum_positions > 10_000 {
+        return diff_positions_failure(request_id, NativeRepositoryFailureKind::InvalidOptions);
     }
+    let sessions = lock_sessions();
+    let session = match sessions.session(SessionKey::new(session_id, generation)) {
+        Ok(session) => session,
+        Err(kind) => return diff_positions_failure(request_id, kind),
+    };
+    diff_projection_hunks(
+        session
+            .staging
+            .projection
+            .as_ref()
+            .map(|staging| &staging.projection),
+        request_id,
+        maximum_positions,
+    )
 }
 
 /// How long one working-diff call waits before reporting `TimedOut`. The read keeps running
@@ -1429,5 +1518,103 @@ mod session_tests {
         assert_eq!(staged.state, NativeStagingExecutionState::Completed);
         assert_eq!(git(&["show", ":file.txt"]), b"ONE\ntwo\nthree\n");
         assert!(repository_session_close(session.session_id, 923).accepted);
+    }
+
+    #[test]
+    fn working_diff_search_and_hunks_query_staging_projection() {
+        let fixture = GitFixture::new();
+        let git = |args: &[&str]| {
+            let output = Command::new("git")
+                .args(args)
+                .current_dir(&fixture.0)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", fixture.0.join("empty-config"))
+                .env("GIT_AUTHOR_NAME", "Tester")
+                .env("GIT_AUTHOR_EMAIL", "tester@example.com")
+                .env("GIT_COMMITTER_NAME", "Tester")
+                .env("GIT_COMMITTER_EMAIL", "tester@example.com")
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+        };
+        fs::write(fixture.0.join("file.txt"), b"alpha\nbeta\ngamma\n").unwrap();
+        git(&["add", "file.txt"]);
+        git(&["commit", "-qm", "base"]);
+        fs::write(fixture.0.join("file.txt"), b"ALPHA\nbeta\nAlpha-two\n").unwrap();
+
+        let session = repository_session_open_with_options(
+            fixture.0.clone(),
+            924,
+            RepositoryOptions {
+                watch: false,
+                ..RepositoryOptions::default()
+            },
+            ActivityStore::default(),
+        )
+        .session
+        .unwrap();
+        wait_for_ready(&session);
+        let page = repository_session_working_diff_load(
+            session.session_id,
+            924,
+            NativeWorkingDiffOptions {
+                side: NativeStagingSide::Unstaged,
+                old_path: Some(b"file.txt".to_vec()),
+                new_path: Some(b"file.txt".to_vec()),
+                context_lines: 3,
+                whitespace: NativeDiffWhitespace::Preserve,
+                layout: NativeDiffLayout::Unified,
+                maximum_rows: DIFF_PAGE_CAPACITY as u32,
+                force_text: false,
+            },
+        )
+        .page
+        .unwrap();
+
+        let insensitive = repository_session_working_diff_search(
+            session.session_id,
+            924,
+            page.request_id,
+            b"alpha".to_vec(),
+            false,
+            100,
+        );
+        assert!(insensitive.failure.is_none());
+        assert_eq!(insensitive.matches.len(), 3);
+
+        let sensitive = repository_session_working_diff_search(
+            session.session_id,
+            924,
+            page.request_id,
+            b"ALPHA".to_vec(),
+            true,
+            100,
+        );
+        assert!(sensitive.failure.is_none());
+        assert_eq!(sensitive.matches.len(), 1);
+
+        let stale = repository_session_working_diff_search(
+            session.session_id,
+            924,
+            page.request_id + 1,
+            b"alpha".to_vec(),
+            false,
+            100,
+        );
+        assert_eq!(
+            stale.failure.unwrap().kind,
+            NativeRepositoryFailureKind::StaleGeneration
+        );
+
+        let hunks =
+            repository_session_working_diff_hunks(session.session_id, 924, page.request_id, 100);
+        assert!(hunks.failure.is_none());
+        assert_eq!(hunks.positions.len(), 1);
+        assert_eq!(
+            page.rows[hunks.positions[0] as usize].kind,
+            NativeDiffRowKind::Hunk
+        );
+
+        assert!(repository_session_close(session.session_id, 924).accepted);
     }
 }

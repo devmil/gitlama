@@ -1801,6 +1801,40 @@ pub fn repository_session_working_diff_page(
     )
 }
 
+#[must_use]
+pub fn repository_session_working_diff_search(
+    session_id: u64,
+    generation: u64,
+    request_id: u64,
+    query: Vec<u8>,
+    case_sensitive: bool,
+    maximum_matches: u32,
+) -> NativeDiffSearchResult {
+    gitlama_application::application::diff::repository_session_working_diff_search(
+        session_id,
+        generation,
+        request_id,
+        query,
+        case_sensitive,
+        maximum_matches,
+    )
+}
+
+#[must_use]
+pub fn repository_session_working_diff_hunks(
+    session_id: u64,
+    generation: u64,
+    request_id: u64,
+    maximum_positions: u32,
+) -> NativeDiffPositionsResult {
+    gitlama_application::application::diff::repository_session_working_diff_hunks(
+        session_id,
+        generation,
+        request_id,
+        maximum_positions,
+    )
+}
+
 /// Syntax categories for rows of the session's accepted committed or working diff. Plain text
 /// stays authoritative; any side without exact categories reports why in its state.
 #[must_use]

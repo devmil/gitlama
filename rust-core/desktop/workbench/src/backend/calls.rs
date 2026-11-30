@@ -899,6 +899,13 @@ pub trait SessionCalls {
         new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeChangeSourceResult>>;
+    fn repository_session_working_diff_hunks(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        maximum_positions: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffPositionsResult>>;
     fn repository_session_working_diff_load(
         &self,
         session_id: u64,
@@ -913,6 +920,15 @@ pub trait SessionCalls {
         offset: u64,
         maximum_rows: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeDiffResult>>;
+    fn repository_session_working_diff_search(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        query: Vec<u8>,
+        case_sensitive: bool,
+        maximum_matches: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffSearchResult>>;
     fn repository_session_working_image_diff(
         &self,
         session_id: u64,
@@ -2996,6 +3012,26 @@ impl SessionCalls for LocalCalls {
         }
         .boxed_local()
     }
+    fn repository_session_working_diff_hunks(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        maximum_positions: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffPositionsResult>> {
+        async move {
+            Ok(rt::blocking(move || {
+                repository_session_working_diff_hunks(
+                    session_id,
+                    generation,
+                    request_id,
+                    maximum_positions,
+                )
+            })
+            .await)
+        }
+        .boxed_local()
+    }
     fn repository_session_working_diff_load(
         &self,
         session_id: u64,
@@ -3026,6 +3062,30 @@ impl SessionCalls for LocalCalls {
                     request_id,
                     offset,
                     maximum_rows,
+                )
+            })
+            .await)
+        }
+        .boxed_local()
+    }
+    fn repository_session_working_diff_search(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        query: Vec<u8>,
+        case_sensitive: bool,
+        maximum_matches: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffSearchResult>> {
+        async move {
+            Ok(rt::blocking(move || {
+                repository_session_working_diff_search(
+                    session_id,
+                    generation,
+                    request_id,
+                    query,
+                    case_sensitive,
+                    maximum_matches,
                 )
             })
             .await)
@@ -4304,6 +4364,27 @@ pub mod wire_reads {
         g::dec_native_change_source_result(&result).map_err(CallError::Wire)
     }
 
+    pub async fn repository_session_working_diff_hunks(
+        transport: Rc<dyn WireTransport>,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        maximum_positions: u32,
+    ) -> CallResult<NativeDiffPositionsResult> {
+        let mut args = w::Map::new();
+        args.insert(
+            "sessionId".to_owned(),
+            w::big_e(&transport.helper_session(session_id)?),
+        );
+        args.insert("generation".to_owned(), w::big_e(&generation));
+        args.insert("requestId".to_owned(), w::big_e(&request_id));
+        args.insert("maximumPositions".to_owned(), w::int_e(&maximum_positions));
+        let result = transport
+            .invoke_read("repositorySessionWorkingDiffHunks", w::Value::Object(args))
+            .await?;
+        g::dec_native_diff_positions_result(&result).map_err(CallError::Wire)
+    }
+
     pub async fn repository_session_working_diff_load(
         transport: Rc<dyn WireTransport>,
         session_id: u64,
@@ -4347,6 +4428,31 @@ pub mod wire_reads {
             .invoke_read("repositorySessionWorkingDiffPage", w::Value::Object(args))
             .await?;
         g::dec_native_diff_result(&result).map_err(CallError::Wire)
+    }
+
+    pub async fn repository_session_working_diff_search(
+        transport: Rc<dyn WireTransport>,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        query: Vec<u8>,
+        case_sensitive: bool,
+        maximum_matches: u32,
+    ) -> CallResult<NativeDiffSearchResult> {
+        let mut args = w::Map::new();
+        args.insert(
+            "sessionId".to_owned(),
+            w::big_e(&transport.helper_session(session_id)?),
+        );
+        args.insert("generation".to_owned(), w::big_e(&generation));
+        args.insert("requestId".to_owned(), w::big_e(&request_id));
+        args.insert("query".to_owned(), w::bytes_e(&query));
+        args.insert("caseSensitive".to_owned(), w::bool_e(&case_sensitive));
+        args.insert("maximumMatches".to_owned(), w::int_e(&maximum_matches));
+        let result = transport
+            .invoke_read("repositorySessionWorkingDiffSearch", w::Value::Object(args))
+            .await?;
+        g::dec_native_diff_search_result(&result).map_err(CallError::Wire)
     }
 }
 
@@ -6161,6 +6267,24 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
         .map(move |result| result.map(|value| custom.adapt(value)))
         .boxed_local()
     }
+    fn repository_session_working_diff_hunks(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        maximum_positions: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffPositionsResult>> {
+        let custom = Rc::clone(&self.custom);
+        wire_reads::repository_session_working_diff_hunks(
+            self.custom.transport(),
+            session_id,
+            generation,
+            request_id,
+            maximum_positions,
+        )
+        .map(move |result| result.map(|value| custom.adapt(value)))
+        .boxed_local()
+    }
     fn repository_session_working_diff_load(
         &self,
         session_id: u64,
@@ -6193,6 +6317,28 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
             request_id,
             offset,
             maximum_rows,
+        )
+        .map(move |result| result.map(|value| custom.adapt(value)))
+        .boxed_local()
+    }
+    fn repository_session_working_diff_search(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        query: Vec<u8>,
+        case_sensitive: bool,
+        maximum_matches: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffSearchResult>> {
+        let custom = Rc::clone(&self.custom);
+        wire_reads::repository_session_working_diff_search(
+            self.custom.transport(),
+            session_id,
+            generation,
+            request_id,
+            query,
+            case_sensitive,
+            maximum_matches,
         )
         .map(move |result| result.map(|value| custom.adapt(value)))
         .boxed_local()
@@ -8399,6 +8545,23 @@ impl<R: CallRouter + 'static> SessionCalls for RoutedCalls<R> {
             None => async { Err(CallError::Transport("disconnected".to_owned())) }.boxed_local(),
         }
     }
+    fn repository_session_working_diff_hunks(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        maximum_positions: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffPositionsResult>> {
+        match self.router.for_session(session_id) {
+            Some(backend) => backend.repository_session_working_diff_hunks(
+                session_id,
+                generation,
+                request_id,
+                maximum_positions,
+            ),
+            None => async { Err(CallError::Transport("disconnected".to_owned())) }.boxed_local(),
+        }
+    }
     fn repository_session_working_diff_load(
         &self,
         session_id: u64,
@@ -8427,6 +8590,27 @@ impl<R: CallRouter + 'static> SessionCalls for RoutedCalls<R> {
                 request_id,
                 offset,
                 maximum_rows,
+            ),
+            None => async { Err(CallError::Transport("disconnected".to_owned())) }.boxed_local(),
+        }
+    }
+    fn repository_session_working_diff_search(
+        &self,
+        session_id: u64,
+        generation: u64,
+        request_id: u64,
+        query: Vec<u8>,
+        case_sensitive: bool,
+        maximum_matches: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeDiffSearchResult>> {
+        match self.router.for_session(session_id) {
+            Some(backend) => backend.repository_session_working_diff_search(
+                session_id,
+                generation,
+                request_id,
+                query,
+                case_sensitive,
+                maximum_matches,
             ),
             None => async { Err(CallError::Transport("disconnected".to_owned())) }.boxed_local(),
         }

@@ -2,7 +2,7 @@
 # Raise the version for any change to what the helper accepts, returns or does; read
 # "Remote helper compatibility" in AGENTS.md. Record with
 # scripts/check_helper_compatibility.py --record.
-version 30
-contract 949b667a4f90a76e99f98ffb5624ef6584b023bd5ff8e8411a74324a7f604d12
-recorded-for 30
+version 31
+contract ae2503a744aeaaf43bede1a19231ad7227700c6f4394ebfdf14f77c8a62a025d
+recorded-for 31
 shared-git 0183b7dba3e2d8c84b5b8945bb140ed0b018531c

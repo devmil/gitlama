@@ -28,6 +28,8 @@
     "repository_session_diff_hunks",
     "repository_session_working_diff_load",
     "repository_session_working_diff_page",
+    "repository_session_working_diff_search",
+    "repository_session_working_diff_hunks",
     "repository_session_diff_syntax_page",
     "repository_session_diff_syntax_cancel",
     "repository_session_commit_tools",
