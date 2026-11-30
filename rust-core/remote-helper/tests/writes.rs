@@ -467,7 +467,11 @@ fn crash_at(boundary: &str, family: &str) -> Crash {
     let status = helper
         .wait_exit(Duration::from_secs(30))
         .expect("the faulted helper exits");
-    assert!(!status.success(), "{boundary} aborts the helper");
+    assert_eq!(
+        status.code(),
+        Some(86),
+        "{boundary} stops the helper through the fault hook"
+    );
     let mut fresh = Helper::spawn(&home.0);
     fresh.acknowledge(ALL);
     let lookup = fresh.ok(

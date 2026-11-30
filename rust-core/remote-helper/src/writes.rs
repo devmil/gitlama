@@ -1215,12 +1215,22 @@ impl Writes {
 
 /// Ends the process at a named durability boundary when `GITLAMA_HELPER_FAULT` names it.
 /// Compiled only into debug builds, which tests use; release helpers have no fault hook.
+///
+/// `exit` skips every destructor and pending unwind on the stack, which is what the crash
+/// simulation needs; the protocol stream is written through its own descriptor and flushed per
+/// frame, so nothing buffered reaches the client. Unlike `abort` it raises no `SIGABRT`, so test
+/// runs leave no core dumps or desktop crash reports behind.
 #[cfg(debug_assertions)]
 fn fault(boundary: &str) {
     if std::env::var("GITLAMA_HELPER_FAULT").as_deref() == Ok(boundary) {
-        std::process::abort();
+        std::process::exit(FAULT_EXIT_CODE);
     }
 }
+
+/// Exit status of a helper stopped by the fault hook, distinct from ordinary failures
+/// (`crash_at` in `tests/writes.rs` expects it).
+#[cfg(debug_assertions)]
+const FAULT_EXIT_CODE: i32 = 86;
 
 #[cfg(not(debug_assertions))]
 fn fault(_boundary: &str) {}
