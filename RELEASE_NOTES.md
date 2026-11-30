@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.1] - 2026-11-30
+
 - Fixed a rare stall where opening a commit or previewing a revert could wait indefinitely for Git to answer. Hosts receive a new GitLama helper.
 - Searching inside diffs now works in Changes as well as History, searches automatically as you type, and hunk navigation in Changes now jumps to the current file's hunks. Hosts receive a new GitLama helper.
 - Checkboxes and radio buttons now have proper spacing between the control and their text label.

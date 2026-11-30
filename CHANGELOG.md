@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.1] - 2026-11-30
+
 - Bump `devmil-git` to `f59e034`: fix a lost-wakeup race in the repository worker where a read enqueued right after an empty poll could leave the worker sleeping indefinitely until timeout. Raises the remote helper to version 32, so hosts receive a new helper.
 - Fix search (and hunk navigation) in working diffs: add `repository_session_working_diff_search` and `repository_session_working_diff_hunks` reading `session.staging.projection` and dispatch `DiffDocument::search` / `DiffDocument::hunks` by `NativeDiffSyntaxOrigin`, instead of querying the committed diff projection. `DiffFind` also now triggers a debounced live search as you type (and shows its searching indicator) in addition to immediate Enter/Shift+Enter navigation. Raises the remote helper to version 31, so hosts receive a new helper.
 - Meridian `fc642b5`: `MeridianCheckbox` and `MeridianRadio` now separate their indicator from their label by `Theme.space.s4` (8 px) instead of `Metrics.checkboxLabelOffset` (1 px), fixing cramped labels next to checkboxes and radio buttons.
