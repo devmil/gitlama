@@ -133,7 +133,16 @@ pub(crate) fn preview(
         preview: Some(NativeTransferPreview {
             token,
             kind: plan.request.kind,
-            remote: plan.remote.as_str().to_owned(),
+            remote: if matches!(
+                plan.operation,
+                RemoteOperationRequest::Fetch(FetchRequest {
+                    scope: FetchScope::All
+                })
+            ) {
+                "*".to_owned()
+            } else {
+                plan.remote.as_str().to_owned()
+            },
             branch: plan.branch.clone(),
             arguments,
             ahead: plan.facts.ahead,
@@ -637,21 +646,36 @@ fn build_plan(
         .map_or((None, None), |(remote, branch)| {
             (Some(remote.to_owned()), Some(branch.to_owned()))
         });
-    let remote_text = request
-        .remote
-        .as_deref()
-        .filter(|value| !value.is_empty())
-        .map(str::to_owned)
-        .or(upstream_remote)
-        .or_else(|| {
-            facts
-                .remote_names
-                .iter()
-                .find(|name| *name == "origin")
-                .cloned()
-        })
-        .or_else(|| facts.remote_names.first().cloned())
-        .ok_or(NativeTransferFailureKind::MissingUpstream)?;
+    let fetch_all =
+        request.kind == NativeTransferKind::Fetch && request.remote.as_deref() == Some("*");
+    let remote_text = if fetch_all {
+        upstream_remote
+            .or_else(|| {
+                facts
+                    .remote_names
+                    .iter()
+                    .find(|name| *name == "origin")
+                    .cloned()
+            })
+            .or_else(|| facts.remote_names.first().cloned())
+            .ok_or(NativeTransferFailureKind::MissingUpstream)?
+    } else {
+        request
+            .remote
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .or(upstream_remote)
+            .or_else(|| {
+                facts
+                    .remote_names
+                    .iter()
+                    .find(|name| *name == "origin")
+                    .cloned()
+            })
+            .or_else(|| facts.remote_names.first().cloned())
+            .ok_or(NativeTransferFailureKind::MissingUpstream)?
+    };
     if !facts.remote_names.contains(&remote_text) {
         return Err(NativeTransferFailureKind::InvalidRequest);
     }
@@ -2622,5 +2646,111 @@ mod session_tests {
             "base\n"
         );
         assert!(repository_session_close(session_id, generation).accepted);
+    }
+
+    #[test]
+    fn fetch_all_remotes_fetches_every_remote_and_rejects_pull_wildcard() {
+        let fixture = TransferFixture::new();
+        let upstream = fixture.root.join("upstream.git");
+        transfer_git(
+            &fixture.root,
+            &[
+                "clone",
+                "--bare",
+                fixture.remote.to_str().unwrap(),
+                upstream.to_str().unwrap(),
+            ],
+        );
+        transfer_git(
+            &fixture.client,
+            &["remote", "add", "upstream", upstream.to_str().unwrap()],
+        );
+        // Push a new branch to upstream only (not origin).
+        let peer_upstream = fixture.root.join("peer-upstream");
+        transfer_git(
+            &fixture.root,
+            &[
+                "clone",
+                upstream.to_str().unwrap(),
+                peer_upstream.to_str().unwrap(),
+            ],
+        );
+        transfer_git(&peer_upstream, &["config", "user.name", "Peer"]);
+        transfer_git(
+            &peer_upstream,
+            &["config", "user.email", "peer@example.com"],
+        );
+        transfer_git(&peer_upstream, &["checkout", "-b", "from-upstream"]);
+        std::fs::write(peer_upstream.join("upstream.txt"), "hello\n").unwrap();
+        transfer_git(&peer_upstream, &["add", "upstream.txt"]);
+        transfer_git(&peer_upstream, &["commit", "-m", "Upstream commit"]);
+        transfer_git(&peer_upstream, &["push", "origin", "from-upstream"]);
+
+        let opened = repository_session_open(fixture.client.to_string_lossy().into_owned(), 1);
+        let session = opened.session.unwrap();
+        wait_for_ready(&session);
+
+        // Pull with "*" must still be rejected as invalid.
+        let pull_wildcard = repository_session_transfer_preview(
+            session.session_id,
+            session.generation,
+            NativeTransferRequest {
+                kind: NativeTransferKind::Pull,
+                remote: Some("*".into()),
+                branch: Some("main".into()),
+                pull_strategy: NativePullStrategy::FastForwardOnly,
+                allow_dirty: false,
+                stash_before_pull: false,
+                force_with_lease: false,
+                set_upstream: false,
+                refetch: false,
+                prune: true,
+            },
+        );
+        assert_eq!(
+            pull_wildcard.failure.unwrap().kind,
+            NativeTransferFailureKind::InvalidRequest
+        );
+
+        // Fetch with "*" previews --all and fetches refs from both origin and upstream.
+        let preview = repository_session_transfer_preview(
+            session.session_id,
+            session.generation,
+            NativeTransferRequest {
+                kind: NativeTransferKind::Fetch,
+                remote: Some("*".into()),
+                branch: None,
+                pull_strategy: NativePullStrategy::FastForwardOnly,
+                allow_dirty: false,
+                stash_before_pull: false,
+                force_with_lease: false,
+                set_upstream: false,
+                refetch: false,
+                prune: true,
+            },
+        )
+        .preview
+        .unwrap();
+        assert_eq!(preview.remote, "*");
+        assert!(preview.arguments.iter().any(|arg| arg == "--all"));
+        assert!(preview.arguments.iter().any(|arg| arg == "--prune"));
+
+        let executed = repository_session_transfer_execute(
+            session.session_id,
+            session.generation,
+            preview.token,
+        );
+        assert_eq!(executed.state, NativeTransferExecutionState::Completed);
+
+        let fetched = transfer_git(
+            &fixture.client,
+            &[
+                "rev-parse",
+                "--verify",
+                "refs/remotes/upstream/from-upstream",
+            ],
+        );
+        assert!(!fetched.is_empty());
+        assert!(repository_session_close(session.session_id, session.generation).accepted);
     }
 }

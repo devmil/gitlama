@@ -9991,6 +9991,10 @@ pub fn enc_native_operation_center_entry(
         enc_native_operation_center_action(&value.action),
     );
     map.insert(
+        "command".to_owned(),
+        w::opt_e(&value.command, |v| w::str_e(v)),
+    );
+    map.insert(
         "startedAtUnixMs".to_owned(),
         w::big_e(&value.started_at_unix_ms),
     );
@@ -10022,6 +10026,7 @@ pub fn dec_native_operation_center_entry(
             "state",
             "origin",
             "action",
+            "command",
             "startedAtUnixMs",
             "finishedAtUnixMs",
             "progress",
@@ -10038,6 +10043,7 @@ pub fn dec_native_operation_center_entry(
         state: dec_native_operation_center_state(object.field("state"))?,
         origin: dec_native_operation_center_origin(object.field("origin"))?,
         action: dec_native_operation_center_action(object.field("action"))?,
+        command: w::opt_d(object.field("command"), |v| w::str_d(v))?,
         started_at_unix_ms: w::big_d(object.field("startedAtUnixMs"))?,
         finished_at_unix_ms: w::opt_d(object.field("finishedAtUnixMs"), |v| w::big_d(v))?,
         progress: w::opt_d(object.field("progress"), |v| {
@@ -10163,6 +10169,8 @@ pub const READ_METHODS: &[&str] = &[
     "repositorySessionDiffHunks",
     "repositorySessionWorkingDiffLoad",
     "repositorySessionWorkingDiffPage",
+    "repositorySessionWorkingDiffSearch",
+    "repositorySessionWorkingDiffHunks",
     "repositorySessionDiffSyntaxPage",
     "repositorySessionDiffSyntaxCancel",
     "repositorySessionCommitTools",
@@ -10661,6 +10669,43 @@ pub fn dispatch_read(method: &str, args: &Value) -> Option<Result<Value, WireErr
                 w::int_d(args.field("maximumRows"))?,
             );
             Ok(enc_native_diff_result(&result))
+        })(),
+        "repositorySessionWorkingDiffSearch" => (|| {
+            let args = w::object(
+                args,
+                "repositorySessionWorkingDiffSearch",
+                &[
+                    "sessionId",
+                    "generation",
+                    "requestId",
+                    "query",
+                    "caseSensitive",
+                    "maximumMatches",
+                ],
+            )?;
+            let result = crate::application::diff::repository_session_working_diff_search(
+                w::big_d(args.field("sessionId"))?,
+                w::big_d(args.field("generation"))?,
+                w::big_d(args.field("requestId"))?,
+                w::bytes_d(args.field("query"))?,
+                w::bool_d(args.field("caseSensitive"))?,
+                w::int_d(args.field("maximumMatches"))?,
+            );
+            Ok(enc_native_diff_search_result(&result))
+        })(),
+        "repositorySessionWorkingDiffHunks" => (|| {
+            let args = w::object(
+                args,
+                "repositorySessionWorkingDiffHunks",
+                &["sessionId", "generation", "requestId", "maximumPositions"],
+            )?;
+            let result = crate::application::diff::repository_session_working_diff_hunks(
+                w::big_d(args.field("sessionId"))?,
+                w::big_d(args.field("generation"))?,
+                w::big_d(args.field("requestId"))?,
+                w::int_d(args.field("maximumPositions"))?,
+            );
+            Ok(enc_native_diff_positions_result(&result))
         })(),
         "repositorySessionDiffSyntaxPage" => (|| {
             let args = w::object(
