@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.2] - 2026-12-01
+
 - Expanding a commit's details in History shows its full message, committer and co-authors again.
 - On Linux, GitLama returns memory it no longer needs to the system, so long sessions stay smaller.
 - GitLama no longer uses more and more memory as you switch between repository tabs.
