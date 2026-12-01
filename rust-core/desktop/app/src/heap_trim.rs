@@ -5,11 +5,13 @@
 //! resident: a long session grows although its live heap does not (the Linux
 //! release soak measured about half its growth there). `malloc_trim(0)`
 //! returns the free pages of every arena. A background thread runs it every
-//! [`INTERVAL`]; it takes the arenas' locks for a few milliseconds at most.
+//! `INTERVAL`; it takes the arenas' locks for a few milliseconds at most.
 
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 use std::time::Duration;
 
 /// How often the freed heap is returned.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
 pub const INTERVAL: Duration = Duration::from_secs(30);
 
 /// Starts the trimming thread. Other platforms' allocators return memory

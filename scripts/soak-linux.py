@@ -24,7 +24,14 @@ SOAK_POLICY = {
     "maximumQuiescentOpenFileGrowth": 4,
     "requiredQuiescentChildren": 0,
     "minimumQuiescentSamples": 5,
+    "quiescentSettleSeconds": 40,
 }
+
+# Idle worker threads retire on their own schedule: GitLama's blocking pool
+# after 10 seconds, Qt's global thread pool after 30. A window sampled sooner
+# counts the workers the last burst of work started, not threads that stay.
+# Both quiescent windows therefore start after QUIESCENT_SETTLE_SECONDS.
+QUIESCENT_SETTLE_SECONDS = SOAK_POLICY["quiescentSettleSeconds"]
 
 
 def run(*arguments: object, environment: dict[str, str] | None = None) -> None:
@@ -301,7 +308,7 @@ def main() -> None:
                     environment=environment,
                     retries=retries,
                 )
-            time.sleep(5)
+            time.sleep(QUIESCENT_SETTLE_SECONDS)
             baseline_samples = []
             for _ in range(int(SOAK_POLICY["minimumQuiescentSamples"])):
                 baseline_samples.append(resource_sample(application_pid, started))
@@ -340,7 +347,7 @@ def main() -> None:
                 time.sleep(1)
             if wrapper.poll() is not None:
                 raise RuntimeError("packaged Linux application exited during soak")
-            time.sleep(2)
+            time.sleep(QUIESCENT_SETTLE_SECONDS)
             final_samples = []
             for _ in range(int(SOAK_POLICY["minimumQuiescentSamples"])):
                 final_samples.append(resource_sample(application_pid, started))

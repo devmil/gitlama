@@ -44,6 +44,13 @@ def quiescent_samples(*, threads=10, files=20, children=0):
 
 
 class SoakAcceptanceTest(unittest.TestCase):
+    def test_quiescent_windows_start_after_idle_worker_threads_retire(self) -> None:
+        # GitLama's blocking pool retires idle workers after BLOCKING_IDLE,
+        # Qt's global thread pool after 30 seconds.
+        rt = Path("rust-core/desktop/workbench/src/rt.rs").read_text(encoding="utf-8")
+        self.assertIn("const BLOCKING_IDLE: Duration = Duration::from_secs(10);", rt)
+        self.assertGreater(SOAK.QUIESCENT_SETTLE_SECONDS, max(10, 30))
+
     def test_accepts_bounded_steady_state_and_clean_final_resources(self) -> None:
         baseline = quiescent_samples()
         final = quiescent_samples()
