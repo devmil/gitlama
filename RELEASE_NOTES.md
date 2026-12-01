@@ -51,6 +51,7 @@
 
 ## Unreleased Beta
 
+- On Linux, GitLama returns memory it no longer needs to the system, so long sessions stay smaller.
 - GitLama no longer uses more and more memory as you switch between repository tabs.
 - Opening a repository that is already open, with Open repository or by dropping its folder on the window, now switches straight to its tab without briefly opening it a second time.
 

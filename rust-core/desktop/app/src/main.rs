@@ -5,6 +5,7 @@
 // terminal it writes there (AttachConsole below), as earlier releases did.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod heap_trim;
 mod hooks;
 
 use gitlama_qt::{AppState, Commands, Driver, Pump, PumpWaker, WorkspaceState};
@@ -202,6 +203,7 @@ fn main() {
     }
     // A command for the running window is handed to it; this process ends.
     forward_or_continue();
+    heap_trim::start();
     #[cfg(target_os = "macos")]
     install_native_updater();
     gitlama_workbench::diagnostics::info("Launcher", "process_start", &[]);

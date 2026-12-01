@@ -13,7 +13,7 @@ import tempfile
 import time
 
 SOAK_POLICY = {
-    "maximumSteadyRssSlopeKiBPerSecond": 48.0,
+    "maximumSteadyRssSlopeKiBPerSecond": 64.0,
     "maximumQuiescentThreadGrowth": 4,
     "maximumQuiescentOpenFileGrowth": 4,
     "requiredQuiescentChildren": 0,

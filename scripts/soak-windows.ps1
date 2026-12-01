@@ -12,7 +12,7 @@ if (-not (Test-Path -LiteralPath $executablePath -PathType Leaf)) {
 }
 
 $policy = [ordered]@{
-    maximumSteadyRssSlopeKiBPerSecond = 48.0
+    maximumSteadyRssSlopeKiBPerSecond = 64.0
     maximumQuiescentThreadGrowth = 4
     maximumQuiescentOpenFileGrowth = 4
     requiredQuiescentChildren = 0

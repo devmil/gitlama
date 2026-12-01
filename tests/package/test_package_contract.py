@@ -67,7 +67,7 @@ class PackageContractTest(unittest.TestCase):
         self.assertIn('Wait-RepositoryRefresh $profileRoot $workRoot $application', soak)
         self.assertIn('if ($Application.HasExited)', soak)
         self.assertIn('repository refresh readiness timed out', soak)
-        self.assertIn('maximumSteadyRssSlopeKiBPerSecond = 48.0', soak)
+        self.assertIn('maximumSteadyRssSlopeKiBPerSecond = 64.0', soak)
         self.assertIn('minimumQuiescentSamples = 5', soak)
         self.assertNotIn('$start.ArgumentList', soak)
 

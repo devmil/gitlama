@@ -14,8 +14,12 @@ import tempfile
 import time
 
 
+# The steady-state limit is the Qt Quick application's (64 KiB/s). The soak adds
+# a commit every second, and Qt's JavaScript heap and glibc's arenas grow with
+# the data even though the live heap does not; 48 KiB/s was set for the
+# Flutter application.
 SOAK_POLICY = {
-    "maximumSteadyRssSlopeKiBPerSecond": 48.0,
+    "maximumSteadyRssSlopeKiBPerSecond": 64.0,
     "maximumQuiescentThreadGrowth": 4,
     "maximumQuiescentOpenFileGrowth": 4,
     "requiredQuiescentChildren": 0,

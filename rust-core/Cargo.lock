@@ -642,6 +642,7 @@ dependencies = [
  "gitlama-qt",
  "gitlama-workbench",
  "gitlama_core",
+ "libc",
  "qtbridge",
  "qtbridge-build-utils",
  "serde_json",

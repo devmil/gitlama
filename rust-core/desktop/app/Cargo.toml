@@ -23,6 +23,9 @@ serde_json = { workspace = true }
 cc = "1"
 qtbridge-build-utils = "=0.2.0"
 
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+libc = { workspace = true }
+
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
     "ApplicationModel_DataTransfer",
