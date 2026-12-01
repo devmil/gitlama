@@ -138,10 +138,13 @@ Rectangle {
                 }
             }
             MeridianReveal {
+                id: details
                 width: parent.width
                 shown: card.expanded
+                // Bind to the reveal, not `parent`: the reveal's holder takes
+                // its width from this column, so `parent.width` collapses to 0.
                 Column {
-                    width: parent.width
+                    width: details.width
                     spacing: Theme.space.s3
                     MeridianHairline { width: parent.width }
                     MeridianPropertyList {
