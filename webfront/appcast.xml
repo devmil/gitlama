@@ -6,6 +6,16 @@
     <description>GitLama updates for macOS</description>
     <language>en</language>
     <item>
+      <title>GitLama 1.0.0-beta.2</title>
+      <link>https://devmil.de/gitlama/releases.html</link>
+      <sparkle:version>71</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;ul&gt;&lt;li&gt;Expanding a commit&amp;#x27;s details in History shows its full message, committer and co-authors again.&lt;/li&gt;&lt;li&gt;On Linux, GitLama returns memory it no longer needs to the system, so long sessions stay smaller.&lt;/li&gt;&lt;li&gt;GitLama no longer uses more and more memory as you switch between repository tabs.&lt;/li&gt;&lt;li&gt;Opening a repository that is already open, with Open repository or by dropping its folder on the window, now switches straight to its tab without briefly opening it a second time.&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.2-71/GitLama-1.0.0-beta.2-71-macos-arm64.dmg" length="61816784" type="application/octet-stream" sparkle:edSignature="F8i7rjOPdaCNtQCDCkAl2i4ShfaAep6/zlLPyhRT1OjYtj4fyqC0oIFOp56XfwWusee1di6MfAfqiLDa7QjTCQ==" />
+    </item>
+    <item>
       <title>GitLama 1.0.0-beta.1</title>
       <link>https://devmil.de/gitlama/releases.html</link>
       <sparkle:version>70</sparkle:version>
@@ -44,16 +54,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;ul&gt;&lt;li&gt;Record safe diagnostic events for fetch, pull and push, including background fetch, with start, result and failure events and detailed timing.&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/devmil/gitlama/releases/download/v0.1.0-beta.66-67/GitLama-0.1.0-beta.66-67-macos-arm64.dmg" length="33312270" type="application/octet-stream" sparkle:edSignature="T8gLYo+5j8Ejc36Iamd+sPACl2VKX7KVJIp4LCTgGX8E5RqWkLyL1rCqRIQp3+ka5xgvlSVM+cTRSYUKpqd2DA==" />
-    </item>
-    <item>
-      <title>GitLama 0.1.0-beta.65</title>
-      <link>https://devmil.de/gitlama/releases.html</link>
-      <sparkle:version>66</sparkle:version>
-      <sparkle:shortVersionString>0.1.0-beta.65</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;ul&gt;&lt;li&gt;GitLama is now open source under the MIT License. Its source code, releases and issue tracker are on GitHub.&lt;/li&gt;&lt;li&gt;On Windows, executable files in a commit saved as ZIP now stay executable when the archive is unpacked on macOS or Linux.&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/devmil/gitlama/releases/download/v0.1.0-beta.65-66/GitLama-0.1.0-beta.65-66-macos-arm64.dmg" length="33711568" type="application/octet-stream" sparkle:edSignature="lKWrvGXmH52yvaYBE1xLBhnJ5x/iZVP64IsLJN2Pq8JI8osDW0SA5LH/EmXu+CnkSMtJN15VuyX5f2rsMZG6BQ==" />
     </item>
   </channel>
 </rss>
