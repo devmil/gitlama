@@ -54,7 +54,7 @@
 
 ## Unreleased Beta
 
-- Default Push and Pull to the selected branch's tracked upstream remote (with longest-prefix matching for remotes containing `/`, falling back to `origin` when untracked) instead of always pre-selecting the first remote in the list. In the Push dialog, show a clear inline notice (`MeridianBanner`, warning tone when the branch already tracks another upstream and info tone otherwise) whenever pushing will create a new branch on the chosen remote. The remote helper keeps its version.
+- Default Push and Pull to the selected branch's tracked upstream remote (using `devmil-git` `56a5c69` `refs::split_remote_branch`, which also deduplicates the remote-tracking ref splitters in `transfers.rs`, `refs.rs` and `application/src/transfer.rs`, falling back to `origin` when untracked) instead of always pre-selecting the first remote in the list. In the Push dialog, show a clear inline notice (`MeridianBanner`, warning tone when the branch already tracks another upstream and info tone otherwise) whenever pushing will create a new branch on the chosen remote. The remote helper keeps its version.
 
 ## [1.0.0-beta.3] - 2026-12-02
 

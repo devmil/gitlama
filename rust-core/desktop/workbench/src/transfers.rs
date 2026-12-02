@@ -83,21 +83,6 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-/// The configured remote name that owns `upstream` (longest prefix match so
-/// remote names containing `/` resolve unambiguously).
-fn remote_of_upstream(upstream: &str, remotes: &[String]) -> Option<String> {
-    let short = upstream.strip_prefix("refs/remotes/").unwrap_or(upstream);
-    remotes
-        .iter()
-        .filter(|remote| {
-            short.len() > remote.len() + 1
-                && short.starts_with(remote.as_str())
-                && short.as_bytes()[remote.len()] == b'/'
-        })
-        .max_by_key(|remote| remote.len())
-        .cloned()
-}
-
 /// What the transfer dialog starts from.
 #[derive(Clone, Debug)]
 pub struct Draft {
@@ -157,7 +142,8 @@ pub fn dialog_payload(draft: &Draft, snapshot: &NativeRepositorySnapshot) -> Val
         });
         branch_upstream
             .as_deref()
-            .and_then(|upstream| remote_of_upstream(upstream, &remotes))
+            .and_then(|upstream| devmil_git::refs::split_remote_branch(upstream, &remotes))
+            .map(|(remote, _)| remote.to_owned())
             .or_else(|| remotes.iter().find(|name| *name == "origin").cloned())
     });
     json!({

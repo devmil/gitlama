@@ -924,17 +924,9 @@ fn remote_ref_target(
 }
 
 /// Splits a short upstream such as `team/origin/topic` into its configured remote and branch.
-/// Remote names may contain `/`, so the longest configured remote that prefixes the upstream
-/// wins instead of the first slash.
 fn split_upstream<'a>(value: &'a [u8], remotes: &[String]) -> Option<(&'a str, &'a str)> {
     let value = std::str::from_utf8(value).ok()?;
-    remotes
-        .iter()
-        .filter_map(|remote| {
-            let branch = value.strip_prefix(remote.as_str())?.strip_prefix('/')?;
-            (!branch.is_empty()).then(|| (&value[..remote.len()], branch))
-        })
-        .max_by_key(|(remote, _)| remote.len())
+    devmil_git::refs::split_remote_branch(value, remotes)
 }
 
 fn transfer_shape(plan: &TransferPlan) -> Result<CommandShape, NativeTransferFailureKind> {

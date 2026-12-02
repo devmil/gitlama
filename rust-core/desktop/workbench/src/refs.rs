@@ -607,19 +607,14 @@ impl RefService {
                 .iter()
                 .any(|branch| &text(&branch.name) == name);
             if remote_tracking || (reference.is_none() && !local_exists) {
-                // The longest remote name that prefixes `name`.
-                let split = refs
+                let remotes: Vec<String> = refs
                     .remotes
                     .iter()
                     .map(|remote| text(&remote.name))
-                    .filter(|remote| {
-                        name.len() > remote.len() + 1
-                            && name.starts_with(remote.as_str())
-                            && name.as_bytes()[remote.len()] == b'/'
-                    })
-                    .max_by_key(String::len)
-                    .map(|remote| (name[remote.len() + 1..].to_owned(), remote));
-                if let Some((branch, remote)) = split {
+                    .collect();
+                if let Some((remote, branch)) =
+                    devmil_git::refs::split_remote_branch(name, &remotes)
+                {
                     let remote_ref = format!("refs/remotes/{remote}/{branch}");
                     let tracking = refs.branches.iter().find(|candidate| {
                         candidate
@@ -639,7 +634,7 @@ impl RefService {
                         None => {
                             Box::pin(self.mutate(
                                 NativeRefMutationKind::CreateBranch,
-                                Some(branch),
+                                Some(branch.to_owned()),
                                 Some(remote_ref),
                             ))
                             .await
@@ -654,16 +649,14 @@ impl RefService {
     /// Deletes a branch on its remote (asks which in the transfer dialog).
     pub async fn delete_remote_branch(&self, reference: Option<String>) {
         let refs = self.refs();
+        let remotes: Vec<String> = refs
+            .remotes
+            .iter()
+            .map(|remote| text(&remote.name))
+            .collect();
         let target = reference.as_deref().and_then(|reference| {
-            let short = reference.strip_prefix("refs/remotes/").unwrap_or(reference);
-            refs.remotes
-                .iter()
-                .map(|remote| text(&remote.name))
-                .filter(|remote| {
-                    short.len() > remote.len() + 1 && short.starts_with(remote.as_str())
-                })
-                .max_by_key(String::len)
-                .map(|remote| (short[remote.len() + 1..].to_owned(), remote))
+            devmil_git::refs::split_remote_branch(reference, &remotes)
+                .map(|(remote, branch)| (branch.to_owned(), remote.to_owned()))
         });
         let mut draft = Draft::new(NativeTransferKind::DeleteBranch);
         draft.initial_remote = target.as_ref().map(|(_, remote)| remote.clone());
