@@ -5846,6 +5846,18 @@
   "@transferPushDescription": {
     "description": "Push dialog description."
   },
+  "transferPushCreatesBranch": "Creates a new branch {branch} on {remote}.",
+  "@transferPushCreatesBranch": {
+    "description": "Notice shown in the push dialog when the target remote does not have the selected branch yet.",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "remote": {
+        "type": "String"
+      }
+    }
+  },
   "transferPushTagDescription": "Publish a tag on a remote so others can fetch it.",
   "@transferPushTagDescription": {
     "description": "Description of the Push tag dialog."

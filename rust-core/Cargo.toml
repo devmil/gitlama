@@ -37,7 +37,7 @@ qtbridge = "=0.2.0"
 futures = { version = "0.3", default-features = false, features = ["std", "executor", "async-await"] }
 gitlama_contract = { path = "contract" }
 gitlama_application = { path = "application", default-features = false }
-devmil-git = { git = "https://github.com/devmil/devmil-rust-git", rev = "f59e03401d42beb48e5d095eaf41bb0457bc0ddd", features = ["hosting", "syntax-highlighting"] }
+devmil-git = { git = "https://github.com/devmil/devmil-rust-git", rev = "56a5c694ff7c225a4ef05108c877287bded9c48f", features = ["hosting", "syntax-highlighting"] }
 cap-std = "=4.0.2"
 cap-primitives = "=4.0.3"
 serde = { version = "1", features = ["derive"] }

@@ -112,16 +112,50 @@ pub fn dialog_payload(draft: &Draft, snapshot: &NativeRepositorySnapshot) -> Val
     let branch_name = status
         .and_then(|status| status.branch_name.as_deref())
         .map(text);
+    let current_upstream = status
+        .and_then(|status| status.upstream.as_deref())
+        .map(text);
+    let remotes: Vec<String> = refs
+        .remotes
+        .iter()
+        .map(|remote| text(&remote.name))
+        .collect();
+    let selected_branch = draft.initial_branch.clone().or_else(|| branch_name.clone());
+    let initial_remote = draft.initial_remote.clone().or_else(|| {
+        if !matches!(
+            draft.kind,
+            NativeTransferKind::Push | NativeTransferKind::Pull
+        ) {
+            return None;
+        }
+        let branch_upstream = selected_branch.as_deref().and_then(|name| {
+            refs.branches
+                .iter()
+                .find(|branch| text(&branch.name) == name)
+                .and_then(|branch| branch.upstream.as_deref())
+                .map(text)
+                .or_else(|| {
+                    (branch_name.as_deref() == Some(name))
+                        .then(|| current_upstream.clone())
+                        .flatten()
+                })
+        });
+        branch_upstream
+            .as_deref()
+            .and_then(|upstream| devmil_git::refs::split_remote_branch(upstream, &remotes))
+            .map(|(remote, _)| remote.to_owned())
+            .or_else(|| remotes.iter().find(|name| *name == "origin").cloned())
+    });
     json!({
         "kind": kind_name(draft.kind),
         "initialForce": draft.initial_force,
-        "initialRemote": draft.initial_remote,
+        "initialRemote": initial_remote,
         "initialPullStrategy": strategy_name(draft.initial_pull_strategy),
-        "branch": draft.initial_branch.clone().or_else(|| branch_name.clone()),
+        "branch": selected_branch,
         "currentBranch": branch_name,
-        "currentUpstream": status.and_then(|status| status.upstream.as_deref()).map(text),
+        "currentUpstream": current_upstream,
         "dirty": status.is_some_and(|status| status.working_tree != NativeWorkingTreeState::Clean),
-        "remotes": refs.remotes.iter().map(|remote| text(&remote.name)).collect::<Vec<_>>(),
+        "remotes": remotes,
         "remoteBranches": refs.remotes.iter().map(|remote| json!({
             "remote": text(&remote.name),
             "branches": remote.branches.iter().map(|branch| text(&branch.name)).collect::<Vec<_>>(),
@@ -787,8 +821,86 @@ impl TransferService {
 }
 
 #[cfg(test)]
-mod finished_tests {
-    use super::FinishedTransfers;
+mod tests {
+    use super::{Draft, FinishedTransfers, dialog_payload};
+    use gitlama_contract::dto::{
+        NativeRepositoryPhase, NativeRepositoryRefCounts, NativeRepositoryReference,
+        NativeRepositoryRefs, NativeRepositoryRemote, NativeRepositorySnapshot,
+        NativeRepositoryStatus, NativeWorkingTreeState,
+    };
+    use gitlama_contract::transfer::NativeTransferKind;
+
+    fn branch(name: &str, upstream: Option<&str>) -> NativeRepositoryReference {
+        NativeRepositoryReference {
+            name: name.as_bytes().to_vec(),
+            full_name: format!("refs/heads/{name}").into_bytes(),
+            target: "1".repeat(40),
+            head: false,
+            published: upstream.is_some(),
+            upstream: upstream.map(|value| value.as_bytes().to_vec()),
+            ahead: 0,
+            behind: 0,
+            upstream_gone: false,
+        }
+    }
+
+    fn remote(name: &str, branches: &[&str]) -> NativeRepositoryRemote {
+        NativeRepositoryRemote {
+            name: name.as_bytes().to_vec(),
+            display_url: format!("https://example.invalid/{name}.git").into_bytes(),
+            branches: branches
+                .iter()
+                .map(|branch| NativeRepositoryReference {
+                    name: branch.as_bytes().to_vec(),
+                    full_name: format!("refs/remotes/{name}/{branch}").into_bytes(),
+                    target: "1".repeat(40),
+                    head: false,
+                    published: true,
+                    upstream: None,
+                    ahead: 0,
+                    behind: 0,
+                    upstream_gone: false,
+                })
+                .collect(),
+        }
+    }
+
+    fn snapshot(
+        current_branch: &str,
+        current_upstream: Option<&str>,
+        branches: Vec<NativeRepositoryReference>,
+        remotes: Vec<NativeRepositoryRemote>,
+    ) -> NativeRepositorySnapshot {
+        NativeRepositorySnapshot {
+            revision: 1,
+            phase: NativeRepositoryPhase::Ready,
+            failure: None,
+            watch_failure: None,
+            identity: None,
+            status: Some(NativeRepositoryStatus {
+                working_tree: NativeWorkingTreeState::Clean,
+                branch_name: Some(current_branch.as_bytes().to_vec()),
+                head_object_id: Some("1".repeat(40)),
+                upstream: current_upstream.map(|value| value.as_bytes().to_vec()),
+                ahead: 0,
+                behind: 0,
+                entries: Vec::new(),
+                total_entries: 0,
+                entries_truncated: false,
+                operations: Vec::new(),
+            }),
+            status_failure: None,
+            refs_failure: None,
+            ref_counts: NativeRepositoryRefCounts::default(),
+            refs: NativeRepositoryRefs {
+                branches,
+                remotes,
+                tags: Vec::new(),
+                stashes: Vec::new(),
+                truncated: false,
+            },
+        }
+    }
 
     #[test]
     fn a_finished_transfer_is_announced_once() {
@@ -802,5 +914,55 @@ mod finished_tests {
         let second = finished.after(first.sequence).expect("the next one");
         assert!(second.sequence > first.sequence);
         assert!(!second.succeeded);
+    }
+
+    #[test]
+    fn push_and_pull_default_to_the_tracked_upstreams_remote() {
+        let state = snapshot(
+            "feature",
+            Some("refs/remotes/source/feature"),
+            vec![
+                branch("main", Some("refs/remotes/origin/main")),
+                branch("feature", Some("refs/remotes/source/feature")),
+            ],
+            vec![remote("origin", &["main"]), remote("source", &["feature"])],
+        );
+
+        let push = dialog_payload(&Draft::new(NativeTransferKind::Push), &state);
+        assert_eq!(push["initialRemote"], "source");
+
+        let pull = dialog_payload(&Draft::new(NativeTransferKind::Pull), &state);
+        assert_eq!(pull["initialRemote"], "source");
+
+        // Fetch keeps initialRemote empty so multi-remote fetch defaults to all remotes.
+        let fetch = dialog_payload(&Draft::new(NativeTransferKind::Fetch), &state);
+        assert!(fetch["initialRemote"].is_null());
+
+        // An explicit remote from a remote context menu wins over the upstream remote.
+        let mut explicit = Draft::new(NativeTransferKind::Push);
+        explicit.initial_remote = Some("origin".into());
+        let push_explicit = dialog_payload(&explicit, &state);
+        assert_eq!(push_explicit["initialRemote"], "origin");
+    }
+
+    #[test]
+    fn push_prefers_longest_matching_remote_and_falls_back_to_origin() {
+        let slashed = snapshot(
+            "topic",
+            Some("refs/remotes/team/source/topic"),
+            vec![branch("topic", Some("refs/remotes/team/source/topic"))],
+            vec![remote("team", &["main"]), remote("team/source", &["topic"])],
+        );
+        let push = dialog_payload(&Draft::new(NativeTransferKind::Push), &slashed);
+        assert_eq!(push["initialRemote"], "team/source");
+
+        let untracked = snapshot(
+            "local-only",
+            None,
+            vec![branch("local-only", None)],
+            vec![remote("alpha", &["main"]), remote("origin", &["main"])],
+        );
+        let push_untracked = dialog_payload(&Draft::new(NativeTransferKind::Push), &untracked);
+        assert_eq!(push_untracked["initialRemote"], "origin");
     }
 }

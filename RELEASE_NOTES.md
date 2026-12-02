@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- Push and Pull now default to the remote your branch tracks instead of always pre-selecting `origin`. When a push will create a new branch on the chosen remote, the Push dialog now says so clearly before you push.
+
 ## [1.0.0-beta.3] - 2026-12-02
 
 - Clicking "Check for updates" on macOS opens Sparkle's update check again instead of doing nothing.

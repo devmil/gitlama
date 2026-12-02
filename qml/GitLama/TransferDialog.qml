@@ -33,6 +33,10 @@ MeridianDialog {
         const branch = (payload.branches ?? []).find(item => item.name === name)
         return branch ? branch.hasUpstream === true : false
     }
+    readonly property bool createsRemoteBranch: kind === "push"
+        && remote.length > 0
+        && branchText.length > 0
+        && remoteBranches.indexOf(branchText) < 0
     readonly property bool canSubmit: remote.length > 0
         && (kind === "fetch" || branchText.length > 0)
         && (kind !== "deleteBranch" || remoteBranches.indexOf(branchText) >= 0)
@@ -167,6 +171,13 @@ MeridianDialog {
             description: L10n.t("transferAllowDirtyHelp")
             checked: dialog.allowDirty
             onToggled: { dialog.allowDirty = checked; if (checked) dialog.stashBeforePull = false }
+        }
+        MeridianBanner {
+            objectName: "transfer-new-remote-branch"
+            visible: dialog.createsRemoteBranch
+            width: parent.width
+            tone: dialog.branchHasUpstream ? MeridianBanner.Warning : MeridianBanner.Info
+            message: L10n.tn("transferPushCreatesBranch", { branch: dialog.branchText, remote: dialog.remote })
         }
         MeridianCheckbox {
             objectName: "transfer-set-upstream"
