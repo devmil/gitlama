@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.3] - 2026-12-02
+
 - Clicking "Check for updates" on macOS opens Sparkle's update check again instead of doing nothing.
 
 ## [1.0.0-beta.2] - 2026-12-01

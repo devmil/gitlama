@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.3] - 2026-12-02
+
 - Fix "Check for updates" on macOS doing nothing. `UpdateService::run_check` called `configure_sparkle` on every check and `gitlama_sparkle_configure` always called Sparkle's `resetUpdateCycle`, which synchronously sets `sessionInProgress = YES` while probing for pending installs so the immediately following `checkForUpdates` call was rejected (`-checkForUpdates called but .sessionInProgress == YES`). `UpdateService` now tracks the configured channel and only reconfigures Sparkle when it has not succeeded yet or the channel changed, and `sparkle_bridge.m` only resets the cycle via `resetUpdateCycleAfterShortDelay` on channel changes (and replaces raw `objc_msgSend` casts on `alloc`/`init` with informal Objective-C method declarations). The remote helper keeps its version.
 
 ## [1.0.0-beta.2] - 2026-12-01
