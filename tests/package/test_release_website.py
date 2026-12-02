@@ -1,6 +1,7 @@
 from html.parser import HTMLParser
 import json
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -28,6 +29,7 @@ class Links(HTMLParser):
 PAGES = ("index.html", "releases.html", "license.html", "privacy.html", "imprint.html",
          "de/privacy.html", "de/imprint.html")
 LEGAL = ("imprint", "privacy")
+ROOT_WEB = Path(__file__).resolve().parents[2] / "webfront"
 
 
 class ReleaseWebsiteTest(unittest.TestCase):
@@ -198,6 +200,38 @@ class ReleaseWebsiteTest(unittest.TestCase):
         for key in re.findall(r'"(package\.[A-Za-z.]+)":', english):
             self.assertIn(f'"{key}":', deutsch, key)
         self.assertNotIn("innerHTML", script)
+
+    def test_download_page_lists_every_packaging_target(self) -> None:
+        script = (ROOT_WEB / "releases.js").read_text()
+        block = re.search(r"const formats = \{(.*?)\};", script).group(1)
+        listed = {(platform, fmt) for platform, formats in re.findall(r"(\w+): \[([^\]]*)\]", block)
+                  for fmt in re.findall(r'"([^"]+)"', formats)}
+        self.assertEqual(listed, {(os, fmt) for os, _arch, fmt in TARGETS})
+        self.assertNotRegex(script, r"assets\.length === \d")
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_download_page_accepts_the_published_index(self) -> None:
+        harness = r"""
+const fs = require("fs");
+const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const node = () => new Proxy(function () {}, {
+  get: (target, key) => key === "style" ? { setProperty() {} } : key === "dataset" ? {} : node(),
+  set: () => true, apply: () => node(),
+});
+const shown = { hidden: false };
+global.window = {};
+global.navigator = { userAgent: "", platform: "Linux", maxTouchPoints: 0 };
+global.document = {
+  getElementById: (id) => id === "release-status" ? shown : id === "download-grid" ? node() : null,
+  createElement: () => node(),
+};
+global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(data) });
+require(process.argv[1]);
+setTimeout(() => process.exit(shown.hidden ? 0 : 1), 50);
+"""
+        result = subprocess.run(["node", "-e", harness, str(ROOT_WEB / "releases.js"),
+                                 str(ROOT_WEB / "_data/releases.json")], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__": unittest.main()

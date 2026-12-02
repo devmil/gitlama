@@ -41,10 +41,17 @@
     }
   }
 
+  // Exactly one package per format in `formats` (packaging/targets.json).
+  function completeAssets(assets) {
+    const expected = Object.entries(formats).flatMap(([platform, list]) => list.map((format) => `${platform}/${format}`));
+    const found = assets.map((a) => `${a.platform}/${a.format}`);
+    return found.length === expected.length && expected.every((key) => found.filter((f) => f === key).length === 1);
+  }
+
   function valid(d) {
     return d && d.schema_version === 1 && d.product === "GitLama" && d.latest
-      && Array.isArray(d.latest.assets) && d.latest.assets.length === 6
-      && d.latest.assets.every(validAsset)
+      && Array.isArray(d.latest.assets) && d.latest.assets.every(validAsset)
+      && completeAssets(d.latest.assets)
       && Array.isArray(d.releases) && d.releases.length > 0 && d.releases.length <= 10;
   }
 
