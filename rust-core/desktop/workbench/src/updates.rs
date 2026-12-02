@@ -140,6 +140,9 @@ pub struct UpdateService {
     settings: Rc<SettingsService>,
     notifier: Notifier,
     installed: Option<(String, u64)>,
+    #[cfg(test)]
+    test_updater: Option<NativeUpdater>,
+    configured_channel: Cell<Option<Channel>>,
     checking: Cell<bool>,
     generation: Cell<u64>,
     outcome: RefCell<Option<Result<Outcome, Failure>>>,
@@ -154,22 +157,32 @@ impl UpdateService {
             settings,
             notifier,
             installed,
+            #[cfg(test)]
+            test_updater: None,
+            configured_channel: Cell::new(None),
             checking: Cell::new(false),
             generation: Cell::new(0),
             outcome: RefCell::new(None),
         });
         if this.sparkle_available() {
-            this.configure_sparkle();
+            let _ = this.configure_sparkle();
         }
         this
     }
 
     fn sparkle_available(&self) -> bool {
-        self.installed.is_some() && sparkle::available()
+        if self.installed.is_none() {
+            return false;
+        }
+        #[cfg(test)]
+        if let Some(updater) = self.test_updater {
+            return (updater.loaded)();
+        }
+        sparkle::available()
     }
 
     pub fn is_supported(&self) -> bool {
-        self.installed.is_some() && (sparkle::available() || INDEX_AVAILABLE)
+        self.installed.is_some() && (self.sparkle_available() || INDEX_AVAILABLE)
     }
 
     pub fn channel(&self) -> Channel {
@@ -183,8 +196,38 @@ impl UpdateService {
             .unwrap_or(Channel::Stable)
     }
 
-    fn configure_sparkle(&self) {
-        sparkle::configure(self.channel());
+    fn configure_sparkle(&self) -> bool {
+        let channel = self.channel();
+        if self.configured_channel.get() == Some(channel) {
+            return true;
+        }
+        let configured = {
+            #[cfg(test)]
+            if let Some(updater) = self.test_updater {
+                (updater.configure)(channel.name())
+            } else {
+                sparkle::configure(channel)
+            }
+            #[cfg(not(test))]
+            {
+                sparkle::configure(channel)
+            }
+        };
+        if configured {
+            self.configured_channel.set(Some(channel));
+            true
+        } else {
+            self.configured_channel.set(None);
+            false
+        }
+    }
+
+    fn check_sparkle(&self) -> bool {
+        #[cfg(test)]
+        if let Some(updater) = self.test_updater {
+            return (updater.check)();
+        }
+        sparkle::check()
     }
 
     pub async fn select_channel(&self, channel: Channel) {
@@ -197,7 +240,7 @@ impl UpdateService {
             .await;
         *self.outcome.borrow_mut() = saved.err().map(|_| Err(Failure::NativeUpdater));
         if self.sparkle_available() {
-            self.configure_sparkle();
+            let _ = self.configure_sparkle();
         }
         self.notifier.notify(Topics::UPDATES);
     }
@@ -222,8 +265,10 @@ impl UpdateService {
             return Err(Failure::Unsupported);
         };
         if self.sparkle_available() {
-            self.configure_sparkle();
-            return if sparkle::check() {
+            if !self.configure_sparkle() {
+                return Err(Failure::NativeUpdater);
+            }
+            return if self.check_sparkle() {
                 Ok(Outcome::NativeCheckerOpened)
             } else {
                 Err(Failure::NativeUpdater)
@@ -330,10 +375,10 @@ mod sparkle {
                 .is_some_and(|updater| (updater.loaded)())
     }
 
-    pub fn configure(channel: Channel) {
-        if let Some(updater) = NATIVE_UPDATER.get() {
-            (updater.configure)(channel.name());
-        }
+    pub fn configure(channel: Channel) -> bool {
+        NATIVE_UPDATER
+            .get()
+            .is_some_and(|updater| (updater.configure)(channel.name()))
     }
 
     pub fn check() -> bool {
@@ -411,5 +456,183 @@ mod tests {
     fn prerelease_builds_follow_beta() {
         assert_eq!(Channel::of_version("0.1.0-beta.68"), Channel::Beta);
         assert_eq!(Channel::of_version("1.0.0"), Channel::Stable);
+    }
+
+    mod native_updater_lifecycle {
+        use super::*;
+        use crate::rt::Runtime;
+        use crate::settings::{SettingsError, SettingsStore};
+        use futures::future::{FutureExt, LocalBoxFuture};
+        use gitlama_contract::storage::{NativeSettingsDocument, NativeSettingsLoadState};
+        use std::sync::Mutex;
+        use std::time::Duration;
+
+        #[derive(Default)]
+        struct MemorySettings;
+
+        impl SettingsStore for MemorySettings {
+            fn load(
+                &self,
+            ) -> LocalBoxFuture<
+                'static,
+                Result<(NativeSettingsLoadState, NativeSettingsDocument), SettingsError>,
+            > {
+                async {
+                    Ok((
+                        NativeSettingsLoadState::Loaded,
+                        NativeSettingsDocument::default(),
+                    ))
+                }
+                .boxed_local()
+            }
+
+            fn save(
+                &self,
+                _document: NativeSettingsDocument,
+            ) -> LocalBoxFuture<'static, Result<(), SettingsError>> {
+                async { Ok(()) }.boxed_local()
+            }
+        }
+
+        #[derive(Default)]
+        struct RecordedCalls {
+            configured: Vec<String>,
+            checks: usize,
+            configure_succeeds: bool,
+        }
+
+        static TEST_LOCK: Mutex<()> = Mutex::new(());
+        static CALLS: Mutex<RecordedCalls> = Mutex::new(RecordedCalls {
+            configured: Vec::new(),
+            checks: 0,
+            configure_succeeds: true,
+        });
+
+        fn fake_loaded() -> bool {
+            true
+        }
+
+        fn fake_configure(channel: &str) -> bool {
+            let mut calls = CALLS.lock().unwrap();
+            calls.configured.push(channel.to_owned());
+            calls.configure_succeeds
+        }
+
+        fn fake_check() -> bool {
+            let mut calls = CALLS.lock().unwrap();
+            calls.checks += 1;
+            true
+        }
+
+        fn fake_updater() -> NativeUpdater {
+            NativeUpdater {
+                loaded: fake_loaded,
+                configure: fake_configure,
+                check: fake_check,
+            }
+        }
+
+        fn reset_calls(configure_succeeds: bool) {
+            let mut calls = CALLS.lock().unwrap();
+            calls.configured.clear();
+            calls.checks = 0;
+            calls.configure_succeeds = configure_succeeds;
+        }
+
+        fn make_service(
+            runtime: &Runtime,
+            version: &str,
+            build: u64,
+            updater: NativeUpdater,
+        ) -> Rc<UpdateService> {
+            let notifier = Notifier::new();
+            let settings = SettingsService::with_timing(
+                Rc::new(MemorySettings),
+                notifier.clone(),
+                Duration::from_millis(10),
+                Duration::from_millis(50),
+            );
+            let init_settings = Rc::clone(&settings);
+            drive(runtime, async move {
+                init_settings.initialize().await.expect("initialize");
+            });
+            let service = Rc::new(UpdateService {
+                settings,
+                notifier,
+                installed: Some((version.to_owned(), build)),
+                test_updater: Some(updater),
+                configured_channel: Cell::new(None),
+                checking: Cell::new(false),
+                generation: Cell::new(0),
+                outcome: RefCell::new(None),
+            });
+            if service.sparkle_available() {
+                let _ = service.configure_sparkle();
+            }
+            service
+        }
+
+        fn drive(runtime: &Runtime, future: impl std::future::Future<Output = ()> + 'static) {
+            let done = Rc::new(Cell::new(false));
+            let finished = Rc::clone(&done);
+            rt::spawn_detached(async move {
+                future.await;
+                finished.set(true);
+            });
+            while !done.get() {
+                runtime.run_until_stalled();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+
+        #[test]
+        fn check_does_not_reconfigure_unchanged_channel_before_sparkle_check() {
+            let _serial = TEST_LOCK.lock().unwrap();
+            let runtime = Runtime::install();
+            reset_calls(true);
+            let service = make_service(&runtime, "1.0.0-beta.1", 70, fake_updater());
+            assert_eq!(CALLS.lock().unwrap().configured, vec!["beta"]);
+
+            let check_service = Rc::clone(&service);
+            drive(&runtime, async move { check_service.check().await });
+            {
+                let calls = CALLS.lock().unwrap();
+                assert_eq!(calls.configured, vec!["beta"]);
+                assert_eq!(calls.checks, 1);
+            }
+            assert_eq!(service.value()["failure"], Value::Null);
+
+            let select_service = Rc::clone(&service);
+            drive(&runtime, async move {
+                select_service.select_channel(Channel::Stable).await;
+                select_service.check().await;
+            });
+            {
+                let calls = CALLS.lock().unwrap();
+                assert_eq!(calls.configured, vec!["beta", "stable"]);
+                assert_eq!(calls.checks, 2);
+            }
+        }
+
+        #[test]
+        fn failed_configure_is_retried_and_reports_updater_failure() {
+            let _serial = TEST_LOCK.lock().unwrap();
+            let runtime = Runtime::install();
+            reset_calls(false);
+            let service = make_service(&runtime, "1.0.0-beta.1", 70, fake_updater());
+            assert_eq!(CALLS.lock().unwrap().configured, vec!["beta"]);
+
+            let check_service = Rc::clone(&service);
+            drive(&runtime, async move { check_service.check().await });
+            {
+                let calls = CALLS.lock().unwrap();
+                assert_eq!(calls.configured, vec!["beta", "beta"]);
+                assert_eq!(calls.checks, 0);
+            }
+            assert_eq!(
+                service.value()["failure"],
+                json!(Failure::NativeUpdater.key())
+            );
+        }
     }
 }

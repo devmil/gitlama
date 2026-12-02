@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- Clicking "Check for updates" on macOS opens Sparkle's update check again instead of doing nothing.
+
 ## [1.0.0-beta.2] - 2026-12-01
 
 - Expanding a commit's details in History shows its full message, committer and co-authors again.
