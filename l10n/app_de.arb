@@ -1459,6 +1459,7 @@
     "description": "Pull dialog description."
   },
   "transferPushDescription": "Einen lokalen Branch auf einem Remote veröffentlichen.",
+  "transferPushCreatesBranch": "Erstellt einen neuen Branch {branch} auf {remote}.",
   "transferPushTagDescription": "Einen Tag auf einem Remote veröffentlichen, damit andere ihn abrufen können.",
   "@transferPushDescription": {
     "description": "Push dialog description."
