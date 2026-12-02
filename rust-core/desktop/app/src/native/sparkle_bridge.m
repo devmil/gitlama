@@ -7,13 +7,27 @@
 // come from here, never from user defaults.
 
 #import <Foundation/Foundation.h>
-#import <objc/message.h>
-#import <objc/runtime.h>
 #include <stdbool.h>
 #include <string.h>
 
 static NSString *const GitLamaFeedURL = @"https://devmil.de/gitlama/appcast.xml";
 static const NSTimeInterval GitLamaCheckInterval = 24 * 60 * 60;
+
+/// Informal declarations for the Sparkle classes loaded dynamically from the
+/// bundle, so ARC manages `alloc`/`init` and `NSError **` without raw
+/// `objc_msgSend` casts.
+@interface NSObject (GitLamaSparkleBridge)
+- (instancetype)initWithHostBundle:(NSBundle *)hostBundle delegate:(id)delegate;
+- (instancetype)initWithHostBundle:(NSBundle *)hostBundle
+                 applicationBundle:(NSBundle *)applicationBundle
+                        userDriver:(id)userDriver
+                          delegate:(id)delegate;
+- (NSURL *)clearFeedURLFromUserDefaults;
+- (BOOL)startUpdater:(NSError **)error;
+- (void)setUpdateCheckInterval:(NSTimeInterval)interval;
+- (void)resetUpdateCycleAfterShortDelay;
+- (void)checkForUpdates;
+@end
 
 @interface GitLamaUpdateDelegate : NSObject
 @property(nonatomic, copy) NSSet<NSString *> *allowedChannels;
@@ -68,21 +82,20 @@ static id gitlama_started_updater(void) {
     if (gitlama_delegate == nil) {
         gitlama_delegate = [GitLamaUpdateDelegate new];
     }
-    id driver = ((id (*)(id, SEL, NSBundle *, id))objc_msgSend)(
-        [driverClass alloc], NSSelectorFromString(@"initWithHostBundle:delegate:"), bundle, nil);
-    id candidate = ((id (*)(id, SEL, NSBundle *, NSBundle *, id, id))objc_msgSend)(
-        [updaterClass alloc], NSSelectorFromString(@"initWithHostBundle:applicationBundle:userDriver:delegate:"),
-        bundle, bundle, driver, gitlama_delegate);
+    id driver = [[driverClass alloc] initWithHostBundle:bundle delegate:nil];
+    id candidate = [[updaterClass alloc] initWithHostBundle:bundle
+                                          applicationBundle:bundle
+                                                 userDriver:driver
+                                                   delegate:gitlama_delegate];
     if (candidate == nil) {
         return nil;
     }
     // The feed comes from the delegate; drop any value a user default holds.
-    SEL clear = NSSelectorFromString(@"clearFeedURLFromUserDefaults");
-    if ([candidate respondsToSelector:clear]) {
-        ((void (*)(id, SEL))objc_msgSend)(candidate, clear);
+    if ([candidate respondsToSelector:@selector(clearFeedURLFromUserDefaults)]) {
+        [candidate clearFeedURLFromUserDefaults];
     }
     NSError *error = nil;
-    BOOL started = ((BOOL (*)(id, SEL, NSError **))objc_msgSend)(candidate, NSSelectorFromString(@"startUpdater:"), &error);
+    BOOL started = [candidate startUpdater:&error];
     if (!started) {
         return nil;
     }
@@ -96,16 +109,27 @@ bool gitlama_sparkle_configure(const char *channel) {
         if (channel == NULL || (strcmp(channel, "stable") != 0 && strcmp(channel, "beta") != 0)) {
             return false;
         }
+        NSSet<NSString *> *allowed = strcmp(channel, "beta") == 0
+            ? [NSSet setWithObject:@"beta"]
+            : [NSSet set];
         if (gitlama_delegate == nil) {
             gitlama_delegate = [GitLamaUpdateDelegate new];
         }
-        gitlama_delegate.allowedChannels = strcmp(channel, "beta") == 0 ? [NSSet setWithObject:@"beta"] : [NSSet set];
+        BOOL wasStarted = (gitlama_updater != nil);
+        BOOL channelChanged = gitlama_delegate.allowedChannels == nil
+            || ![gitlama_delegate.allowedChannels isEqualToSet:allowed];
+        gitlama_delegate.allowedChannels = allowed;
         id updater = gitlama_started_updater();
         if (updater == nil) {
             return false;
         }
-        ((void (*)(id, SEL, NSTimeInterval))objc_msgSend)(updater, NSSelectorFromString(@"setUpdateCheckInterval:"), GitLamaCheckInterval);
-        ((void (*)(id, SEL))objc_msgSend)(updater, NSSelectorFromString(@"resetUpdateCycle"));
+        if (!wasStarted) {
+            [updater setUpdateCheckInterval:GitLamaCheckInterval];
+        } else if (channelChanged) {
+            // Delay the background cycle reset so an immediate manual check
+            // does not collide with Sparkle's asynchronous probe (`sessionInProgress`).
+            [updater resetUpdateCycleAfterShortDelay];
+        }
         return true;
     }
 }
@@ -115,7 +139,7 @@ bool gitlama_sparkle_check(void) {
         if (gitlama_updater == nil) {
             return false;
         }
-        ((void (*)(id, SEL))objc_msgSend)(gitlama_updater, NSSelectorFromString(@"checkForUpdates"));
+        [gitlama_updater checkForUpdates];
         return true;
     }
 }
