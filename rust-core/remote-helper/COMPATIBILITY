@@ -3,6 +3,6 @@
 # "Remote helper compatibility" in AGENTS.md. Record with
 # scripts/check_helper_compatibility.py --record.
 version 33
-contract f7a7cb661cf406ec0b5b970f5996437edf7edc364fa9d3266729d1cadc9a8821
+contract cc677e48ad39058d7891468d9538efb26bc6c5d1e3c97b5abceec48a7dbbc8fa
 recorded-for 33
 shared-git 56a5c694ff7c225a4ef05108c877287bded9c48f

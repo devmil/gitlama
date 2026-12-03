@@ -122,7 +122,7 @@ pub fn repository_session_commit_diff_load(
         Ok(ticket) => ticket,
         Err(error) => return diff_failure(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return diff_failure(NativeRepositoryFailureKind::TimedOut);
     };
     let document = match result {
@@ -413,7 +413,7 @@ pub fn repository_session_working_diff_hunks(
 
 /// How long one working-diff call waits before reporting `TimedOut`. The read keeps running
 /// and the next identical call resumes it.
-const WORKING_DIFF_WAIT: Duration = Duration::from_secs(15);
+const WORKING_DIFF_WAIT: Duration = crate::repository_wait::REPOSITORY_READ_TIMEOUT;
 
 #[cfg(test)]
 thread_local! {
@@ -1014,7 +1014,7 @@ pub(crate) fn receive_image_content(
     let Some(ticket) = ticket else {
         return Ok(Arc::new(None));
     };
-    match ticket.recv_timeout(Duration::from_secs(30)) {
+    match ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) {
         None => Err(NativeRepositoryFailureKind::TimedOut),
         Some(Ok(value)) => Ok(value),
         Some(Err(error)) if error.kind == RepositoryErrorKind::MissingObject => Ok(Arc::new(None)),

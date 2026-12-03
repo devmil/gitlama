@@ -43,6 +43,7 @@ pub mod release;
 pub mod remote_pending;
 pub mod remote_session_policy;
 pub mod repository_init;
+pub mod repository_wait;
 pub(crate) mod ssh_trust;
 pub mod stash;
 pub(crate) mod stash_handoff;

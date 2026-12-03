@@ -13,9 +13,8 @@ use devmil_git::{Repository, RepositoryErrorKind};
 use std::ffi::OsString;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
-const READ_TIMEOUT: Duration = Duration::from_secs(30);
+use crate::repository_wait::REPOSITORY_READ_TIMEOUT as READ_TIMEOUT;
 
 pub(crate) fn inventory(repository: &Repository) -> NativeExtensionInventoryResult {
     let snapshot = repository.snapshot();

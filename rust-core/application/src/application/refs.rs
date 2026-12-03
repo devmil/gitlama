@@ -14,12 +14,6 @@ use devmil_git::types::{HeadState, ObjectId};
 use devmil_git::RepositorySnapshot;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::time::Duration;
-
-/// How long execution waits for the fresh repository state. A cold status scan
-/// of a large worktree can take well over five seconds, and a timeout here
-/// aborts a change the user already confirmed.
-const EXECUTION_RELOAD_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(crate) struct OwnedRefMutationPreview {
     pub(crate) request: RefMutationRequest,
@@ -99,12 +93,7 @@ pub fn repository_session_ref_mutation_execute(
             preview,
         )
     };
-    let refreshed = repository.reload().ok().and_then(|ticket| {
-        ticket
-            .recv_timeout(EXECUTION_RELOAD_TIMEOUT)
-            .and_then(Result::ok)
-    });
-    let Some(snapshot) = refreshed else {
+    let Some(snapshot) = crate::repository_wait::reload_and_wait(&repository) else {
         return ref_mutation_execution_failure(NativeRepositoryFailureKind::Read);
     };
     let Some(facts) = ref_mutation_facts(&snapshot) else {

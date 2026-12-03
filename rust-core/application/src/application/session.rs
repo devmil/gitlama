@@ -814,12 +814,7 @@ pub fn reload_snapshot(session_id: u64, generation: u64) -> bool {
     let Ok(repository) = repository_for_session(session_id, generation) else {
         return false;
     };
-    let reloaded = repository
-        .reload()
-        .ok()
-        .and_then(|ticket| ticket.recv_timeout(Duration::from_secs(5)))
-        .is_some_and(|result| result.is_ok());
-    if !reloaded {
+    if crate::repository_wait::reload_and_wait(&repository).is_none() {
         return false;
     }
     // A worker that stays busy past the limit leaves the reloaded snapshot as it is.
