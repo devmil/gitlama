@@ -556,7 +556,7 @@ fn read_content(
         .content(endpoint, path, EXTERNAL_DIFF_BYTES)
         .map_err(|_| NativeIntegrationFailureKind::Read)?;
     let value = ticket
-        .recv_timeout(Duration::from_secs(30))
+        .recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
         .ok_or(NativeIntegrationFailureKind::TimedOut)?;
     match value {
         Ok(value) => Ok(value

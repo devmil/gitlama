@@ -16,7 +16,6 @@ use devmil_git::{ReadTicket, Repository, RepositoryErrorKind};
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
 
 const MAX_SEARCH_RESULTS: usize = 512;
 const MAX_SEARCH_COMMITS: usize = 10_000;
@@ -451,7 +450,7 @@ fn load_bisect_state(repository: &Repository) -> Result<BisectState, NativePower
         .bisect_state()
         .map_err(|error| map_error(error.kind))?;
     ticket
-        .recv_timeout(Duration::from_secs(30))
+        .recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
         .ok_or(NativePowerFailureKind::TimedOut)?
         .map(|value| value.as_ref().clone())
         .map_err(|error| map_error(error.kind))
@@ -486,11 +485,7 @@ fn native_bisect(value: &BisectState) -> NativeBisectState {
 }
 
 fn reload(repository: &Repository) {
-    let _ = repository.reload().ok().and_then(|ticket| {
-        ticket
-            .recv_timeout(Duration::from_secs(5))
-            .and_then(Result::ok)
-    });
+    let _ = crate::repository_wait::reload_and_wait(repository);
 }
 
 fn map_error(kind: RepositoryErrorKind) -> NativePowerFailureKind {

@@ -337,7 +337,7 @@ pub(crate) fn execute(
             interruption = inspect_interruption(&plan, &reconcile, &sink, &activity_ids);
         }
         if let Ok(ticket) = repository.reload() {
-            let _ = ticket.recv_timeout(Duration::from_secs(30));
+            let _ = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT);
         }
     }
     if interruption.is_none() && plan.request.no_commit && git_started.load(Ordering::Acquire) {
@@ -536,7 +536,7 @@ pub(crate) fn predict(
             return prediction_failure(kind, target, map_repository_failure(error.kind));
         }
     };
-    let deadline = Instant::now() + Duration::from_secs(35);
+    let deadline = Instant::now() + crate::repository_wait::REPOSITORY_READ_TIMEOUT;
     let result = loop {
         if cancellation.load(Ordering::Acquire) {
             drop(ticket);
@@ -729,7 +729,7 @@ fn build_plan(
         let details = repository
             .commit_details(targets.clone())
             .map_err(|_| NativeHistoryMutationFailureKind::Read)?
-            .recv_timeout(Duration::from_secs(30))
+            .recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
             .ok_or(NativeHistoryMutationFailureKind::Read)?
             .map_err(|_| NativeHistoryMutationFailureKind::Read)?;
         if details.iter().any(|detail| detail.parents.len() > 1) {

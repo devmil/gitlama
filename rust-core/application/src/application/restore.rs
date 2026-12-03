@@ -10,7 +10,6 @@ use devmil_git::types::{HeadState, ObjectId};
 use devmil_git::RepositoryErrorKind;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::time::Duration;
 
 pub(crate) struct OwnedRestorePreview {
     pub(crate) commit: ObjectId,
@@ -59,10 +58,13 @@ pub fn repository_session_restore_preview(
         Ok(value) => value,
         Err(error) => return restore_preview_failure(map_error_kind(error.kind)),
     };
-    let Some(source) = source_ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(source) = source_ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
+    else {
         return restore_preview_failure(NativeRepositoryFailureKind::TimedOut);
     };
-    let Some(current) = current_ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(current) =
+        current_ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
+    else {
         return restore_preview_failure(NativeRepositoryFailureKind::TimedOut);
     };
     let source = match source {
@@ -162,7 +164,9 @@ pub fn repository_session_restore_file(
         Ok(value) => value,
         Err(error) => return restore_failure(map_error_kind(error.kind)),
     };
-    let Some(current) = current_ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(current) =
+        current_ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
+    else {
         return restore_failure(NativeRepositoryFailureKind::TimedOut);
     };
     let current = match current {

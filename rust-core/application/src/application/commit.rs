@@ -12,7 +12,6 @@ use devmil_git::types::HeadState;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::time::Duration;
 
 pub(crate) use crate::git_probe::run_published_probe;
 
@@ -31,7 +30,7 @@ pub fn repository_session_commit_tools(
         Ok(value) => value,
         Err(error) => return commit_tools_failure(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return commit_tools_failure(NativeRepositoryFailureKind::TimedOut);
     };
     match result {

@@ -12,7 +12,6 @@ use devmil_git::loading::{blame, path_history, tree};
 use devmil_git::model::pages::{BlameQuery, PathHistoryQuery, RangeHistoryQuery, TreeQuery};
 use devmil_git::types::{HeadState, ObjectId};
 use std::sync::Arc;
-use std::time::Duration;
 
 /// A session's reflog pages and blame projection.
 #[derive(Default)]
@@ -84,7 +83,7 @@ pub fn repository_session_reflog(
             return reflog_failure_result(session_id, generation, map_error_kind(error.kind))
         }
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return reflog_failure_result(
             session_id,
             generation,
@@ -178,10 +177,12 @@ pub fn repository_session_commit_inspection(
         Ok(value) => value,
         Err(error) => return inspection_failure(map_error_kind(error.kind)),
     };
-    let Some(detail) = detail_ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(detail) = detail_ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
+    else {
         return inspection_failure(NativeRepositoryFailureKind::TimedOut);
     };
-    let Some(files) = files_ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(files) = files_ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
+    else {
         return inspection_failure(NativeRepositoryFailureKind::TimedOut);
     };
     let detail = match detail {
@@ -230,7 +231,7 @@ pub fn repository_session_commit_details(
         Ok(value) => value,
         Err(error) => return commit_details_failure(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return commit_details_failure(NativeRepositoryFailureKind::TimedOut);
     };
     let details = match result {
@@ -282,7 +283,7 @@ pub fn repository_session_tree(
         Ok(value) => value,
         Err(error) => return tree_failure_result(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return tree_failure_result(NativeRepositoryFailureKind::TimedOut);
     };
     let snapshot = match result {
@@ -349,7 +350,7 @@ pub fn repository_session_commit_file_content(
         Ok(value) => value,
         Err(error) => return failure(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return failure(NativeRepositoryFailureKind::TimedOut);
     };
     let content = match result {
@@ -419,7 +420,7 @@ pub fn repository_session_path_history(
         Ok(value) => value,
         Err(error) => return path_history_failure(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return path_history_failure(NativeRepositoryFailureKind::TimedOut);
     };
     let loaded = match result {
@@ -487,7 +488,7 @@ pub fn repository_session_range_history(
         Ok(value) => value,
         Err(error) => return range_history_failure(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return range_history_failure(NativeRepositoryFailureKind::TimedOut);
     };
     let loaded = match result {
@@ -569,7 +570,7 @@ pub fn repository_session_blame_load(
         Ok(value) => value,
         Err(error) => return blame_failure_result(map_error_kind(error.kind)),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return blame_failure_result(NativeRepositoryFailureKind::TimedOut);
     };
     let loaded = match result {

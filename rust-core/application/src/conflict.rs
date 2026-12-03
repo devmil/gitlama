@@ -18,7 +18,6 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
 
 const MAX_CONFLICT_FILES: usize = 256;
 const MAX_TEXT_BYTES: u64 = 1024 * 1024;
@@ -1438,11 +1437,7 @@ fn fingerprint(
 }
 
 pub(crate) fn reload(repository: &Repository) {
-    let _ = repository.reload().ok().and_then(|ticket| {
-        ticket
-            .recv_timeout(Duration::from_secs(5))
-            .and_then(Result::ok)
-    });
+    let _ = crate::repository_wait::reload_and_wait(repository);
 }
 
 fn native_relative_path(bytes: Vec<u8>) -> Option<RepositoryRelativePath> {

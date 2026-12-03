@@ -51,6 +51,7 @@
 
 ## Unreleased Beta
 
+- Creating a branch (and other branch, tag and remote changes) sometimes did nothing after you confirmed it. GitLama now only stops when something the change depends on really changed since you confirmed it, and it waits longer for large repositories to load, also before changes in repositories on another computer and when it refreshes after an operation. Hosts receive a new GitLama helper.
 - Push and Pull now default to the remote your branch tracks instead of always pre-selecting `origin`. When a push will create a new branch on the chosen remote, the Push dialog now says so clearly before you push.
 
 ## [1.0.0-beta.3] - 2026-12-02

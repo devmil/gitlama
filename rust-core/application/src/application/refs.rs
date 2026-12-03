@@ -5,7 +5,8 @@ use crate::domain::ids::SessionKey;
 use crate::domain::outcome::{MutationOutcome, MutationState};
 use crate::dto::*;
 use crate::ref_operations::{
-    plan_ref_mutation, RefMutationFacts, RefMutationRequest, RefMutationWarning, RefResetMode,
+    plan_ref_mutation, ref_mutation_preconditions, RefMutationFacts, RefMutationRequest,
+    RefMutationWarning, RefResetMode,
 };
 use devmil_git::loading::refs::RefsSectionData;
 use devmil_git::status::WorkingTreeState;
@@ -13,7 +14,6 @@ use devmil_git::types::{HeadState, ObjectId};
 use devmil_git::RepositorySnapshot;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::time::Duration;
 
 pub(crate) struct OwnedRefMutationPreview {
     pub(crate) request: RefMutationRequest,
@@ -93,18 +93,18 @@ pub fn repository_session_ref_mutation_execute(
             preview,
         )
     };
-    let refreshed = repository.reload().ok().and_then(|ticket| {
-        ticket
-            .recv_timeout(Duration::from_secs(5))
-            .and_then(Result::ok)
-    });
-    let Some(snapshot) = refreshed else {
+    let Some(snapshot) = crate::repository_wait::reload_and_wait(&repository) else {
         return ref_mutation_execution_failure(NativeRepositoryFailureKind::Read);
     };
     let Some(facts) = ref_mutation_facts(&snapshot) else {
         return ref_mutation_execution_failure(NativeRepositoryFailureKind::Read);
     };
-    if facts != preview.facts {
+    // Only what the confirmed change depends on decides staleness: the preview
+    // came from the cached snapshot, and unrelated refs or local changes may
+    // differ from the fresh one without changing what the user confirmed.
+    let accepted = ref_mutation_preconditions(&preview.request, &preview.facts);
+    let current = ref_mutation_preconditions(&preview.request, &facts);
+    if !matches!((&accepted, &current), (Ok(accepted), Ok(current)) if accepted == current) {
         return NativeRefMutationExecutionResult {
             state: NativeRefMutationExecutionState::Stale,
             failure: None,
@@ -392,6 +392,91 @@ mod session_tests {
     use std::fs;
 
     use std::process::Command;
+
+    #[test]
+    fn unrelated_drift_since_preview_keeps_a_confirmed_branch_creation() {
+        let fixture = GitFixture::new();
+        let git = |args: &[&str]| {
+            let output = Command::new("git")
+                .args(args)
+                .current_dir(&fixture.0)
+                .env("GIT_AUTHOR_NAME", "Test")
+                .env("GIT_AUTHOR_EMAIL", "test@example.invalid")
+                .env("GIT_COMMITTER_NAME", "Test")
+                .env("GIT_COMMITTER_EMAIL", "test@example.invalid")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{:?}", output.stderr);
+            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        };
+        fs::write(fixture.0.join("file"), b"baseline").unwrap();
+        git(&["add", "file"]);
+        git(&["commit", "-qm", "baseline"]);
+        let head = git(&["rev-parse", "HEAD"]);
+        git(&["remote", "add", "origin", "."]);
+        git(&["update-ref", "refs/remotes/origin/main", &head]);
+        // Without a watcher the cached snapshot lags behind the repository, as it
+        // does between a filesystem change and its watcher event.
+        let session = repository_session_open_with_options(
+            fixture.0.clone(),
+            991,
+            RepositoryOptions {
+                watch: false,
+                ..RepositoryOptions::default()
+            },
+            ActivityStore::default(),
+        )
+        .session
+        .unwrap();
+        wait_for_ready(&session);
+        let request = |name: &str, checkout: bool| NativeRefMutationRequest {
+            kind: NativeRefMutationKind::CreateBranch,
+            name: Some(name.into()),
+            second_name: None,
+            target: Some(head.clone()),
+            message: None,
+            url: None,
+            force: false,
+            reset_mode: None,
+            checkout,
+        };
+        for (name, checkout) in [("release/one", false), ("release/two", true)] {
+            let preview = repository_session_ref_mutation_preview(
+                session.session_id,
+                991,
+                request(name, checkout),
+            )
+            .preview
+            .unwrap();
+            // A fetch, another branch and local edits the change does not depend on.
+            let tree = git(&["rev-parse", "HEAD^{tree}"]);
+            let fetched = git(&["commit-tree", &tree, "-p", &head, "-m", "fetched"]);
+            git(&["update-ref", "refs/remotes/origin/main", &fetched]);
+            git(&["branch", &format!("unrelated-{checkout}")]);
+            fs::write(fixture.0.join("file"), format!("edited {checkout}")).unwrap();
+            assert_eq!(
+                repository_session_ref_mutation_execute(session.session_id, 991, preview.token)
+                    .state,
+                NativeRefMutationExecutionState::Completed
+            );
+            assert_eq!(git(&["rev-parse", &format!("refs/heads/{name}")]), head);
+        }
+        assert_eq!(git(&["symbolic-ref", "--short", "HEAD"]), "release/two");
+        // The name the change creates is part of what was confirmed.
+        let preview = repository_session_ref_mutation_preview(
+            session.session_id,
+            991,
+            request("release/three", false),
+        )
+        .preview
+        .unwrap();
+        git(&["branch", "release/three", "refs/remotes/origin/main"]);
+        assert_eq!(
+            repository_session_ref_mutation_execute(session.session_id, 991, preview.token).state,
+            NativeRefMutationExecutionState::Stale
+        );
+        let _ = repository_session_close(session.session_id, 991);
+    }
 
     #[test]
     fn remote_ref_checkout_links_upstream_and_refuses_moved_targets() {

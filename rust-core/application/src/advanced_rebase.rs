@@ -16,7 +16,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
 
 const MAX_FIXUP_PATHS: usize = 256;
 const MAX_FIXUP_EVIDENCE: usize = 128;
@@ -111,7 +110,8 @@ pub(crate) fn suggest_fixup_base(
                 continue;
             }
         };
-        let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+        let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
+        else {
             return suggestion_failure(NativeAdvancedRebaseFailureKind::Read);
         };
         let result = match result {
@@ -196,7 +196,7 @@ pub(crate) fn plan_restack(
         Ok(value) => value,
         Err(_) => return restack_plan_failure(root_branch, NativeAdvancedRebaseFailureKind::Read),
     };
-    let Some(result) = ticket.recv_timeout(Duration::from_secs(30)) else {
+    let Some(result) = ticket.recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT) else {
         return restack_plan_failure(root_branch, NativeAdvancedRebaseFailureKind::Read);
     };
     let Ok(discovery) = result else {
@@ -726,11 +726,7 @@ fn conflict_paths(snapshot: &RepositorySnapshot) -> Vec<Vec<u8>> {
 }
 
 fn reload(repository: &Repository) {
-    let _ = repository.reload().ok().and_then(|ticket| {
-        ticket
-            .recv_timeout(Duration::from_secs(5))
-            .and_then(Result::ok)
-    });
+    let _ = crate::repository_wait::reload_and_wait(repository);
 }
 
 fn native_relative_path(bytes: Vec<u8>) -> Option<RepositoryRelativePath> {

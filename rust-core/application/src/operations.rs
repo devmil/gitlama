@@ -4,11 +4,6 @@ use devmil_git::activity::{ActivityEventSink, ActivityId, ActivityStatus};
 use devmil_git::cancellation::Cancellation;
 use devmil_git::process::{ActivityGitRunner, GitProcessCommand};
 use devmil_git::Repository;
-use std::time::Duration;
-
-/// A worktree scan after a large checkout can take many seconds on a cold or slow disk. Giving
-/// up earlier reports a finished mutation as degraded although its refresh is merely running.
-const RECONCILIATION_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub use crate::domain::outcome::MutationTerminalState;
 
@@ -109,7 +104,7 @@ where
             committed();
             let reconciled = repository.reload().is_ok_and(|ticket| {
                 ticket
-                    .recv_timeout(RECONCILIATION_TIMEOUT)
+                    .recv_timeout(crate::repository_wait::REPOSITORY_READ_TIMEOUT)
                     .is_some_and(|result| result.is_ok())
             });
             if reconciled {
@@ -130,6 +125,7 @@ mod tests {
     use std::process::Command;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::time::Duration;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     static NEXT_FIXTURE: AtomicUsize = AtomicUsize::new(1);
