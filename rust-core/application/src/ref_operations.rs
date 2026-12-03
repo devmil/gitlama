@@ -380,6 +380,112 @@ fn remote_arguments(request: RemoteOperationRequest) -> Result<Vec<ProcessArgume
         })
 }
 
+/// The facts a confirmed request depends on: the warnings it showed, the
+/// references and remotes it names, and HEAD and local changes where they
+/// decide its effect. Execution compares these instead of the whole repository,
+/// so an unrelated ref, a fetch or a lagging cached snapshot does not turn a
+/// confirmed change stale.
+#[derive(Debug, Eq, PartialEq)]
+pub struct RefMutationPreconditions {
+    worktree: PathBuf,
+    warnings: Vec<RefMutationWarning>,
+    refs: Vec<(Vec<u8>, Option<ObjectId>)>,
+    remotes: Vec<(String, bool)>,
+    head: Option<(Option<Vec<u8>>, Option<ObjectId>)>,
+    dirty: Option<bool>,
+}
+
+/// The preconditions of `request` under `facts`; an error when it can no
+/// longer be planned.
+pub fn ref_mutation_preconditions(
+    request: &RefMutationRequest,
+    facts: &RefMutationFacts,
+) -> Result<RefMutationPreconditions, RefPlanError> {
+    let plan = plan_ref_mutation(request.clone(), facts)?;
+    let branch = |name: &str| {
+        devmil_git::commands::parse_branch_name(name, MAX_REF_NAME_BYTES)
+            .map(|(reference, _)| reference.as_bytes().to_vec())
+            .map_err(|_| RefPlanError::InvalidInput)
+    };
+    let tag = |name: &str| {
+        devmil_git::commands::parse_tag_name(name, MAX_REF_NAME_BYTES)
+            .map(|(reference, _)| reference.as_bytes().to_vec())
+            .map_err(|_| RefPlanError::InvalidInput)
+    };
+    let mut names = Vec::new();
+    let mut remotes = Vec::new();
+    let mut head = false;
+    let mut dirty = false;
+    match request {
+        RefMutationRequest::CreateBranch {
+            name,
+            target,
+            checkout,
+        } => {
+            names.push(branch(name)?);
+            match target {
+                BranchTarget::Head => head = true,
+                BranchTarget::Reference(reference) => names.push(reference.as_bytes().to_vec()),
+                BranchTarget::Commit(_) => {}
+            }
+            head |= *checkout;
+        }
+        RefMutationRequest::RenameBranch { from, to } => {
+            names.push(branch(from)?);
+            names.push(branch(to)?);
+        }
+        RefMutationRequest::DeleteBranch { name, .. } => names.push(branch(name)?),
+        RefMutationRequest::CheckoutBranch { name } => {
+            names.push(branch(name)?);
+            head = true;
+        }
+        RefMutationRequest::CheckoutCommit { .. } => head = true,
+        RefMutationRequest::SetUpstream {
+            branch: name,
+            upstream,
+        } => {
+            names.push(branch(name)?);
+            names.push(format!("refs/remotes/{upstream}").into_bytes());
+        }
+        RefMutationRequest::UnsetUpstream { branch: name } => names.push(branch(name)?),
+        RefMutationRequest::CreateTag { name, .. } | RefMutationRequest::DeleteTag { name } => {
+            names.push(tag(name)?);
+        }
+        RefMutationRequest::AddRemote { name, .. }
+        | RefMutationRequest::EditRemote { name, .. }
+        | RefMutationRequest::RemoveRemote { name } => remotes.push(name.clone()),
+        RefMutationRequest::RenameRemote { name, new_name } => {
+            remotes.push(name.clone());
+            remotes.push(new_name.clone());
+        }
+        RefMutationRequest::Reset { mode, .. } => {
+            head = true;
+            // A hard reset discards local changes made after the preview.
+            dirty = matches!(mode, RefResetMode::Hard);
+        }
+    }
+    Ok(RefMutationPreconditions {
+        worktree: facts.worktree.clone(),
+        warnings: plan.warnings,
+        refs: names
+            .into_iter()
+            .map(|name| {
+                let target = facts.refs.get(&name).cloned();
+                (name, target)
+            })
+            .collect(),
+        remotes: remotes
+            .into_iter()
+            .map(|name| {
+                let present = facts.remotes.contains(&name);
+                (name, present)
+            })
+            .collect(),
+        head: head.then(|| (facts.head_reference.clone(), facts.head_target.clone())),
+        dirty: dirty.then_some(facts.dirty),
+    })
+}
+
 fn require_ref<'a>(facts: &'a RefMutationFacts, name: &[u8]) -> Result<&'a ObjectId, RefPlanError> {
     facts.refs.get(name).ok_or(RefPlanError::MissingRef)
 }
@@ -431,6 +537,75 @@ mod tests {
             remotes: HashSet::from(["origin".into()]),
             ..RefMutationFacts::default()
         }
+    }
+
+    #[test]
+    fn preconditions_cover_only_what_the_request_depends_on() {
+        let create = RefMutationRequest::CreateBranch {
+            name: "release/next".into(),
+            target: BranchTarget::Commit(oid('1')),
+            checkout: false,
+        };
+        let accepted = ref_mutation_preconditions(&create, &facts()).unwrap();
+        let mut unrelated = facts();
+        unrelated.dirty = true;
+        unrelated.head_target = Some(oid('2'));
+        unrelated
+            .refs
+            .insert(b"refs/remotes/origin/main".to_vec(), oid('3'));
+        unrelated
+            .refs
+            .insert(b"refs/heads/topic".to_vec(), oid('3'));
+        unrelated.remotes.insert("upstream".into());
+        assert_eq!(
+            ref_mutation_preconditions(&create, &unrelated).unwrap(),
+            accepted
+        );
+        let mut taken = facts();
+        taken
+            .refs
+            .insert(b"refs/heads/release/next".to_vec(), oid('2'));
+        assert_eq!(
+            ref_mutation_preconditions(&create, &taken),
+            Err(RefPlanError::ExistingRef)
+        );
+
+        let delete = RefMutationRequest::DeleteBranch {
+            name: "topic".into(),
+            force: true,
+        };
+        let accepted = ref_mutation_preconditions(&delete, &facts()).unwrap();
+        let mut moved = facts();
+        moved.refs.insert(b"refs/heads/topic".to_vec(), oid('3'));
+        assert_ne!(
+            ref_mutation_preconditions(&delete, &moved).unwrap(),
+            accepted
+        );
+
+        let hard = RefMutationRequest::Reset {
+            mode: RefResetMode::Hard,
+            target: oid('2'),
+        };
+        let mixed = RefMutationRequest::Reset {
+            mode: RefResetMode::Mixed,
+            target: oid('2'),
+        };
+        let mut edited = facts();
+        edited.dirty = true;
+        assert_ne!(
+            ref_mutation_preconditions(&hard, &edited).unwrap(),
+            ref_mutation_preconditions(&hard, &facts()).unwrap()
+        );
+        assert_eq!(
+            ref_mutation_preconditions(&mixed, &edited).unwrap(),
+            ref_mutation_preconditions(&mixed, &facts()).unwrap()
+        );
+        let mut switched = facts();
+        switched.head_reference = Some(b"refs/heads/topic".to_vec());
+        assert_ne!(
+            ref_mutation_preconditions(&mixed, &switched).unwrap(),
+            ref_mutation_preconditions(&mixed, &facts()).unwrap()
+        );
     }
 
     #[test]
