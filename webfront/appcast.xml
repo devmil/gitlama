@@ -6,6 +6,16 @@
     <description>GitLama updates for macOS</description>
     <language>en</language>
     <item>
+      <title>GitLama 1.0.0-beta.4</title>
+      <link>https://devmil.de/gitlama/releases.html</link>
+      <sparkle:version>73</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;ul&gt;&lt;li&gt;Creating a branch (and other branch, tag and remote changes) sometimes did nothing after you confirmed it. GitLama now only stops when something the change depends on really changed since you confirmed it, and it waits longer for large repositories to load, also before changes in repositories on another computer and when it refreshes after an operation. Hosts receive a new GitLama helper.&lt;/li&gt;&lt;li&gt;Push and Pull now default to the remote your branch tracks instead of always pre-selecting `origin`. When a push will create a new branch on the chosen remote, the Push dialog now says so clearly before you push.&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.4-73/GitLama-1.0.0-beta.4-73-macos-arm64.dmg" length="59977446" type="application/octet-stream" sparkle:edSignature="GCrzQSvj1+x84xoLHKA1mDn2SnBaWG68nXa8Yg82yxzR5ge+LAMw5waipVhEz9RhKcifOyAKhUOXKVa0zcgWDg==" />
+    </item>
+    <item>
       <title>GitLama 1.0.0-beta.3</title>
       <link>https://devmil.de/gitlama/releases.html</link>
       <sparkle:version>72</sparkle:version>
@@ -44,16 +54,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;ul&gt;&lt;li&gt;Resizing the window on Linux no longer shows black flashes or black edges.&lt;/li&gt;&lt;li&gt;Bundle consecutive queued staging clicks for the same side. Stage large filtered folder selections in bounded batches, keeping hidden files untouched.&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/devmil/gitlama/releases/download/v0.1.0-beta.68-69/GitLama-0.1.0-beta.68-69-macos-arm64.dmg" length="33855834" type="application/octet-stream" sparkle:edSignature="BDSoCbFgm002BjGuf8GVhBA122yLHrbp1QxT4veNQCZEyRWwxfo5aGf+u6pML6Vyh99Quz+O38iHLQPCRVdZAQ==" />
-    </item>
-    <item>
-      <title>GitLama 0.1.0-beta.67</title>
-      <link>https://devmil.de/gitlama/releases.html</link>
-      <sparkle:version>68</sparkle:version>
-      <sparkle:shortVersionString>0.1.0-beta.67</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;ul&gt;&lt;li&gt;Text fields no longer show a touch-style drop under the cursor when a dialog opens with a prefilled name. Right-clicking selectable text on desktop opens the copy menu again.&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/devmil/gitlama/releases/download/v0.1.0-beta.67-68/GitLama-0.1.0-beta.67-68-macos-arm64.dmg" length="33308402" type="application/octet-stream" sparkle:edSignature="iNUHPMb2pEdYCtGcRN99phOqe4FI1ICibAoPfwFotnak7h0+wqqh6LOe0RycKZkII8j4bz5owI/oIZ5bvuEFDw==" />
     </item>
   </channel>
 </rss>
