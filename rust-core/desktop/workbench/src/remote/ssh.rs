@@ -298,7 +298,7 @@ pub fn find_ssh() -> Option<PathBuf> {
 /// probe after five seconds. Blocking: call it on the blocking pool.
 #[must_use]
 pub fn read_version(executable: &Path) -> Option<String> {
-    let mut child = Command::new(executable)
+    let mut child = gitlama_core::console::hide_console_window(&mut Command::new(executable))
         .arg("-V")
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -16,6 +16,9 @@
     <Property Id="GITLAMA_MARKETING_VERSION" Value="$(var.MarketingVersion)" />
     <Property Id="GITLAMA_BUILD_NUMBER" Value="$(var.BuildNumber)" />
     <Property Id="ARPCOMMENTS" Value="GitLama desktop Git client" />
+    <!-- An advertised shortcut takes its icon from this table, not from the executable. -->
+    <Icon Id="GitLamaIcon.ico" SourceFile="$(sys.SOURCEFILEDIR)app_icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="GitLamaIcon.ico" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="GitLama" />
@@ -36,6 +39,7 @@
               Directory="ApplicationProgramsFolder"
               Name="GitLama"
               WorkingDirectory="INSTALLFOLDER"
+              Icon="GitLamaIcon.ico"
               Advertise="yes" />
         </File>
       </Component>

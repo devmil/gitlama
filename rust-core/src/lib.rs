@@ -4,6 +4,7 @@
 pub mod api;
 pub mod avatar;
 pub mod cli_forwarding;
+pub mod console;
 pub mod hosting;
 pub mod hosting_reference;
 pub mod hosting_review;

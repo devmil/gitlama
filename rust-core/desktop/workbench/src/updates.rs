@@ -317,26 +317,27 @@ impl UpdateService {
 /// redirect. Socket, TLS and HTTP failures carry host details, so only the
 /// failure kind is kept.
 fn fetch_index() -> Result<Vec<u8>, Failure> {
-    let output = std::process::Command::new("curl")
-        .args([
-            "--silent",
-            "--fail",
-            "--proto",
-            "=https",
-            "--max-redirs",
-            "0",
-            "--max-time",
-            &INDEX_TIMEOUT_SECONDS.to_string(),
-            "--max-filesize",
-            &INDEX_MAXIMUM_BYTES.to_string(),
-            "--header",
-            "Accept: application/json",
-            INDEX_URL,
-        ])
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .map_err(|_| Failure::Unavailable)?;
+    let output =
+        gitlama_core::console::hide_console_window(&mut std::process::Command::new("curl"))
+            .args([
+                "--silent",
+                "--fail",
+                "--proto",
+                "=https",
+                "--max-redirs",
+                "0",
+                "--max-time",
+                &INDEX_TIMEOUT_SECONDS.to_string(),
+                "--max-filesize",
+                &INDEX_MAXIMUM_BYTES.to_string(),
+                "--header",
+                "Accept: application/json",
+                INDEX_URL,
+            ])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+            .map_err(|_| Failure::Unavailable)?;
     match output.status.code() {
         Some(0) => Ok(output.stdout),
         // 63: the maximum file size was exceeded.

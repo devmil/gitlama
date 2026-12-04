@@ -214,6 +214,8 @@ fn find_qt_tool(variable: &str, name: &str) -> Option<PathBuf> {
 }
 
 /// The executable's icon and version information, compiled with the MSVC resource compiler.
+/// Qt's Windows platform plugin loads the window class icon from the resource named
+/// `IDI_ICON1`, so that name also gives the title bar and taskbar the app icon.
 fn build_windows_resource(manifest: &Path, out: &Path) {
     let root = manifest.join("../../..");
     let version_file = root.join("VERSION");
@@ -243,7 +245,7 @@ fn build_windows_resource(manifest: &Path, out: &Path) {
         &rc,
         format!(
             r#"#include <winver.h>
-1 ICON "{icon}"
+IDI_ICON1 ICON "{icon}"
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION {major},{minor},{patch},{build}
  PRODUCTVERSION {major},{minor},{patch},{build}
