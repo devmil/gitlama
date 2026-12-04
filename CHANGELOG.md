@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.5] - 2026-12-04
+
 - Windows: no console window flashes up any more. devmil-git `9fa2fcf` starts every Git, `gh`/`glab` and `taskkill` child with `CREATE_NO_WINDOW`, and the update check, avatar download (`curl`), OpenSSH version probe and remote `taskkill` use the new `gitlama_core::console::hide_console_window`. A source test fails when a new direct spawn in the desktop crates skips it.
 - Windows: the window title bar and taskbar, the Start menu shortcut and the Apps & features entry show the GitLama icon. The executable's icon resource is now named `IDI_ICON1`, the name Qt loads for its window class icon, and the MSI gives its advertised shortcut and `ARPPRODUCTICON` the icon. The remote helper keeps its version.
 

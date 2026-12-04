@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.5] - 2026-12-04
+
 - On Windows, console windows no longer flash up while GitLama checks for updates, refreshes or talks to Git.
 - On Windows, the GitLama icon appears in the Start menu, the taskbar and the window title bar.
 
