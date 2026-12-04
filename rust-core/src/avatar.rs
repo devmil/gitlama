@@ -93,7 +93,7 @@ pub fn avatar_clear_cache() {
 
 fn fetch_gravatar(hash: &str) -> Option<Vec<u8>> {
     let url = format!("https://gravatar.com/avatar/{hash}?s=64&r=g&d=404");
-    let mut child = Command::new("curl")
+    let mut child = crate::console::hide_console_window(&mut Command::new("curl"))
         .args([
             "-q",
             "--fail",

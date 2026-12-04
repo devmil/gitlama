@@ -51,6 +51,9 @@
 
 ## Unreleased Beta
 
+- On Windows, console windows no longer flash up while GitLama checks for updates, refreshes or talks to Git.
+- On Windows, the GitLama icon appears in the Start menu, the taskbar and the window title bar.
+
 ## [1.0.0-beta.4] - 2026-12-03
 
 - Creating a branch (and other branch, tag and remote changes) sometimes did nothing after you confirmed it. GitLama now only stops when something the change depends on really changed since you confirmed it, and it waits longer for large repositories to load, also before changes in repositories on another computer and when it refreshes after an operation. Hosts receive a new GitLama helper.

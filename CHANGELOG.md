@@ -54,6 +54,9 @@
 
 ## Unreleased Beta
 
+- Windows: no console window flashes up any more. devmil-git `9fa2fcf` starts every Git, `gh`/`glab` and `taskkill` child with `CREATE_NO_WINDOW`, and the update check, avatar download (`curl`), OpenSSH version probe and remote `taskkill` use the new `gitlama_core::console::hide_console_window`. A source test fails when a new direct spawn in the desktop crates skips it.
+- Windows: the window title bar and taskbar, the Start menu shortcut and the Apps & features entry show the GitLama icon. The executable's icon resource is now named `IDI_ICON1`, the name Qt loads for its window class icon, and the MSI gives its advertised shortcut and `ARPPRODUCTICON` the icon. The remote helper keeps its version.
+
 ## [1.0.0-beta.4] - 2026-12-03
 
 - Stop confirmed branch, tag, remote and reset changes from being silently dropped. Execution compared the whole repository state (every ref, local changes, worktrees) between the preview, which reads the cached snapshot, and a fresh reload, so a lagging watcher, an auto-fetch or an unrelated edit turned the change `Stale` and only flashed "Repository state changed" in the status bar. It now compares `ref_mutation_preconditions`: the warnings shown, the refs and remotes the request names, HEAD where it decides the effect (checkout, reset, branch at HEAD) and local changes for a hard reset. Every wait on a repository read or reload now uses one limit, `repository_wait::REPOSITORY_READ_TIMEOUT` (30 s), through a shared `reload_and_wait`. Before, the reload before a ref change, the remote helper's reload before a write preview, and the reloads after power-tool, rebase, conflict, stash and named-snapshot operations gave up after 5 s, which a cold status scan of a large worktree (seen on macOS) exceeds; the working diff waited 15 s and conflict prediction 35 s. This raises the remote helper to version 33, so hosts receive a new helper.

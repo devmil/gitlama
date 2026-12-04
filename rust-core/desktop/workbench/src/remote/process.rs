@@ -58,12 +58,8 @@ impl RemoteProcess {
                 .env_clear()
                 .envs(environment.iter().map(|(k, v)| (k, v)));
         }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt as _;
-            // CREATE_NO_WINDOW: no console flashes up for the OpenSSH client.
-            command.creation_flags(0x0800_0000);
-        }
+        // No console flashes up for the OpenSSH client.
+        gitlama_core::console::hide_console_window(&mut command);
         let mut child = command.spawn()?;
         let pid = child.id();
         let stdout = child.stdout.take();
@@ -174,7 +170,7 @@ impl RemoteProcess {
                 if let Some(root) = std::env::var_os("SystemRoot") {
                     let mut taskkill = std::path::PathBuf::from(root);
                     taskkill.push("System32\\taskkill.exe");
-                    let _ = Command::new(taskkill)
+                    let _ = gitlama_core::console::hide_console_window(&mut Command::new(taskkill))
                         .args(["/T", "/F", "/PID", &self.pid.to_string()])
                         .stdin(Stdio::null())
                         .stdout(Stdio::null())
