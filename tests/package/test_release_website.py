@@ -209,6 +209,13 @@ class ReleaseWebsiteTest(unittest.TestCase):
         self.assertEqual(listed, {(os, fmt) for os, _arch, fmt in TARGETS})
         self.assertNotRegex(script, r"assets\.length === \d")
 
+    def test_download_icon_lets_clicks_reach_the_row_link(self) -> None:
+        # The masked icon paints above the row's link overlay; without this the
+        # icon swallows the click and nothing downloads.
+        style = (ROOT_WEB / "style.css").read_text()
+        rule = re.search(r"\n\.asset-get \{(.*?)\}", style, re.S).group(1)
+        self.assertIn("pointer-events: none", rule)
+
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_download_page_accepts_the_published_index(self) -> None:
         harness = r"""
