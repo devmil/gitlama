@@ -582,9 +582,12 @@ button.gutter:focus-visible { outline-offset: -2px; border-radius: var(--radius-
 .sha:hover { color: var(--ink); background: var(--pane-hover); }
 .asset.suggested .asset-get { background: var(--accent); }
 .asset.suggested .asset-get .icon { background: var(--on-accent); }
+/* Decorative: the masked icon forms its own stacking context above the
+   row's link overlay, so it must let clicks through to the link. */
 .asset-get {
   width: 32px; height: 32px; border-radius: var(--radius-md);
   display: grid; place-items: center; background: var(--ground);
+  pointer-events: none;
 }
 .asset-tail { display: flex; align-items: center; gap: 10px; }
 
