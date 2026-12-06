@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- The branch filter editor stays inside the window when opened near its bottom edge, toolbar icons are centred, disabled segmented choices look disabled, and settings rows stay readable in narrow windows.
+
 ## [1.0.0-beta.5] - 2026-12-04
 
 - On Windows, console windows no longer flash up while GitLama checks for updates, refreshes or talks to Git.

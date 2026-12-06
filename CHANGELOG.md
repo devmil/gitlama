@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+- Update Meridian to meridian_ui `cf2c8ba` (2.2.2 plus the GitLama QML fixes): `MeridianPopover` opens above its trigger when there is no room below and keeps a `space-2` margin to the window (the branch filter editor), `MeridianToolbarButton` centres its icon and label, `MeridianSegmented` dims its segments when disabled and `MeridianSettingsRow` stacks its controls under the label in a narrow row. The remote helper keeps its version.
+
 ## [1.0.0-beta.5] - 2026-12-04
 
 - Windows: no console window flashes up any more. devmil-git `9fa2fcf` starts every Git, `gh`/`glab` and `taskkill` child with `CREATE_NO_WINDOW`, and the update check, avatar download (`curl`), OpenSSH version probe and remote `taskkill` use the new `gitlama_core::console::hide_console_window`. A source test fails when a new direct spawn in the desktop crates skips it.

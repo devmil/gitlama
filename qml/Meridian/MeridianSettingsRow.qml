@@ -11,9 +11,21 @@ Item {
     property string help
     property real labelWidth: 200
     default property alias controls: controlColumn.data
+    /// The widest control's natural width.
+    readonly property real controlsWidth: {
+        let widest = 0
+        for (let i = 0; i < controlColumn.children.length; i++)
+            widest = Math.max(widest, controlColumn.children[i].implicitWidth)
+        return widest
+    }
+    // Stack the label above when the controls would not fit beside it.
     readonly property bool stacked: Theme.touch || width < 520
+        || controlsWidth > width - labelWidth - Theme.space.s5
 
     implicitWidth: 560
+    // A group's Column does not size its rows: take its width, so help
+    // text wraps and narrow panes stack the label instead of clipping.
+    width: parent ? parent.width : implicitWidth
     implicitHeight: stacked ? labelText.height + Theme.space.s2 + side.height
                             : Math.max(labelText.height, side.height)
 
@@ -23,7 +35,7 @@ Item {
         y: root.stacked ? 0 : Math.max(0, (Math.min(controlColumn.height, Theme.size.control) - height) / 2)
         horizontalAlignment: root.stacked ? Text.AlignLeft : Text.AlignRight
         text: root.label
-        color: Theme.colors.ink
+        color: root.enabled ? Theme.colors.ink : Theme.colors.inkFaint
         wrapMode: Text.Wrap
         elide: Text.ElideNone
     }
