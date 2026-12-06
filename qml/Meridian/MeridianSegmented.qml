@@ -139,7 +139,7 @@ T.Control {
                     required property var modelData
                     required property int index
                     readonly property bool selected: index === root.selectedIndex
-                    readonly property bool usable: modelData.enabled !== false
+                    readonly property bool usable: root.enabled && modelData.enabled !== false
                     readonly property bool iconOnlySegment: (modelData.label ?? "").length === 0
                     readonly property color ink: !usable ? Theme.colors.inkFaint
                         : selected || hovered ? Theme.colors.ink : Theme.colors.inkMuted
