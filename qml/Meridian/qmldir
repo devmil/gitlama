@@ -18,6 +18,7 @@ MeridianIconButton 1.0 MeridianIconButton.qml
 MeridianTextArea 1.0 MeridianTextArea.qml
 MeridianTextField 1.0 MeridianTextField.qml
 MeridianTextMenu 1.0 MeridianTextMenu.qml
+MeridianSpellCheck 1.0 MeridianSpellCheck.qml
 MeridianSwitch 1.0 MeridianSwitch.qml
 MeridianSegmented 1.0 MeridianSegmented.qml
 MeridianChip 1.0 MeridianChip.qml

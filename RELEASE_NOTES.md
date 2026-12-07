@@ -51,6 +51,7 @@
 
 ## Unreleased Beta
 
+- GitLama now checks spelling as you write commit and merge messages. Misspelled words are underlined; right-click one to pick a suggestion, add it to your dictionary or ignore it. On Linux this needs Enchant and a dictionary installed; Settings › Git shows whether spell checking works and, if not, what to install, with the command for your distribution.
 - The branch filter editor stays inside the window when opened near its bottom edge, toolbar icons are centred, disabled segmented choices look disabled, and settings rows stay readable in narrow windows.
 
 ## [1.0.0-beta.5] - 2026-12-04

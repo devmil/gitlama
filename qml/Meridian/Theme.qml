@@ -32,7 +32,20 @@ QtObject {
     /// `arrow-down-to-line`), as Flutter's `MeridianTheme.resolve(icons:)`.
     property var iconAliases: ({})
     /// The text editing menu's labels (MeridianTextMenu), localized by the app.
-    property var textMenuLabels: ({ cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select All" })
+    property var textMenuLabels: ({
+        cut: "Cut",
+        copy: "Copy",
+        paste: "Paste",
+        selectAll: "Select All",
+        addToDictionary: "Add to Dictionary",
+        ignoreSpelling: "Ignore"
+    })
+    /// Optional platform spell-check bridge shared by MeridianTextField,
+    /// MeridianTextArea and MeridianSpellCheck. When null, spellcheck is off.
+    property var spellChecker: null
+    /// Optional BCP-47 / POSIX language tag (e.g. "en_US", "de_DE"). Empty uses
+    /// the platform default.
+    property string spellCheckLanguage: ""
 
     readonly property var brandInfo: Tokens.brands[brand] ?? Tokens.brands[Tokens.brandIds[0]]
     readonly property bool dark: mode === Theme.Dark || (mode === Theme.System && systemDark)

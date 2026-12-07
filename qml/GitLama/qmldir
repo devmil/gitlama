@@ -77,6 +77,7 @@ UpdatesPage 1.0 UpdatesPage.qml
 DiffRendererPage 1.0 DiffRendererPage.qml
 DiffRendererConfirm 1.0 DiffRendererConfirm.qml
 StatusAccelerationSettings 1.0 StatusAccelerationSettings.qml
+SpellCheckSettings 1.0 SpellCheckSettings.qml
 ExtensionsPanel 1.0 ExtensionsPanel.qml
 RefChip 1.0 RefChip.qml
 AuthorAvatar 1.0 AuthorAvatar.qml

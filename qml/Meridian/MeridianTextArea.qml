@@ -21,6 +21,14 @@ Item {
     property alias textMenu: areaMenu
     property bool error: false
     property bool monospace: false
+    /// Enables inline spellcheck when a checker is installed (Theme.spellChecker
+    /// or `spellChecker`). Off by default for monospace fields.
+    property bool spellCheck: !monospace
+    /// Overrides Theme.spellChecker for this area.
+    property var spellChecker: Theme.spellChecker
+    /// Overrides Theme.spellCheckLanguage for this area.
+    property string spellCheckLanguage: Theme.spellCheckLanguage
+    readonly property alias spellCheckHelper: areaSpellCheck
     property int minimumLines: 2
     property int maximumLines: 5
     readonly property real lineHeight: monospace ? Theme.type.codeLineHeight : Theme.type.bodyLineHeight
@@ -118,8 +126,17 @@ Item {
                 Accessible.ignored: true
             }
 
+            MeridianSpellCheck {
+                id: areaSpellCheck
+                target: area
+                enabled: root.spellCheck
+                checker: root.spellChecker
+                language: root.spellCheckLanguage
+            }
+
             MeridianTextMenu {
                 id: areaMenu
+                spellCheck: areaSpellCheck
             }
         }
     }

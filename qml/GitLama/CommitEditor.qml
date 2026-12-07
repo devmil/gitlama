@@ -218,6 +218,7 @@ Rectangle {
                 Accessible.name: L10n.t("commitSubject")
                 enabled: !editor.busy
                 error: editor.subjectError.length > 0
+                spellChecker: Store.spellCheck
                 onTextChanged: editor.draftEdited()
                 onAccepted: descriptionField.forceActiveFocus()
                 // `#` lists the bound repository's issues and pull requests.
@@ -265,6 +266,7 @@ Rectangle {
                 placeholderText: L10n.t("commitDescription")
                 Accessible.name: L10n.t("commitDescription")
                 enabled: !editor.busy
+                spellChecker: Store.spellCheck
                 onTextChanged: editor.draftEdited()
                 keyFilter: event => descriptionReferences.handleKey(event)
             }

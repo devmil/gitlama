@@ -26,6 +26,7 @@ pub mod remote_state;
 pub mod row_model;
 mod settings_state;
 mod sidebar_state;
+mod spellcheck_state;
 mod trace;
 mod workflows_state;
 mod workspace_state;
@@ -50,6 +51,7 @@ pub use remote_state::RemoteState;
 pub use row_model::RowModel;
 pub use settings_state::SettingsState;
 pub use sidebar_state::{SIDEBAR_ROLES, SidebarState};
+pub use spellcheck_state::SpellCheckState;
 pub use workflows_state::WorkflowsState;
 pub use workspace_state::WorkspaceState;
 

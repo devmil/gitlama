@@ -7284,7 +7284,7 @@ DEALINGS IN THE SOFTWARE.
 ## devmil-git 0.1.0
 
 Declared license: `MIT`  
-Source: `git+https://github.com/devmil/devmil-rust-git?rev=9fa2fcf014368cb4122d35b29482fa480c6a05cb#9fa2fcf014368cb4122d35b29482fa480c6a05cb`
+Source: `git+https://github.com/devmil/devmil-rust-git?rev=a42ec3bd202169b8e21feaedc912ac7a7b2c65e8#a42ec3bd202169b8e21feaedc912ac7a7b2c65e8`
 
 ### LICENSE
 
@@ -19029,6 +19029,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## meridian_spellcheck 0.1.0
+
+Declared license: `MIT OR Apache-2.0`  
+Source: `git+https://github.com/devmil/meridian_ui.git?rev=c217d3a3809d41cde5a8335cc6a4d01fbe348078#c217d3a3809d41cde5a8335cc6a4d01fbe348078`
+
+No top-level license file was present in the resolved source.
 
 ## miniz_oxide 0.8.9
 

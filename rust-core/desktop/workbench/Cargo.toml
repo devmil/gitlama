@@ -12,6 +12,7 @@ gitlama_core = { workspace = true }
 gitlama_contract = { workspace = true }
 gitlama_application = { workspace = true, features = ["image-codecs"] }
 devmil-git = { workspace = true }
+meridian_spellcheck = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

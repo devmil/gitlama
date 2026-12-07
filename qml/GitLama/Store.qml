@@ -52,6 +52,8 @@ QtObject {
     property var inspectorBlame: null
     /// Opens inspection windows (InspectionWindows).
     property var inspectionWindows: null
+    /// The platform spell-check bridge (SpellCheckState).
+    property var spellCheck: null
     /// Development screenshots: the window to capture instead of the main one.
     property var screenshotWindow: null
     /// The OperationsState bridge (logbook, activity).

@@ -65,6 +65,7 @@ pub mod session;
 pub mod settings;
 pub mod sidebar;
 pub mod snapshots;
+pub mod spellcheck;
 pub mod sync;
 pub mod text_syntax;
 pub mod tools;

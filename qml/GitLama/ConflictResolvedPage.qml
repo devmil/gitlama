@@ -64,6 +64,7 @@ Flickable {
             visible: page.merge
             width: parent.width
             Accessible.name: L10n.t("commitSubject")
+            spellChecker: Store.spellCheck
             text: page.conflictState.mergeSubject ?? ""
             onTextEdited: Store.conflicts.setMergeMessage(text, description.text)
         }
@@ -81,6 +82,7 @@ Flickable {
             minimumLines: 3
             maximumLines: 5
             Accessible.name: L10n.t("commitDescription")
+            spellChecker: Store.spellCheck
             text: page.conflictState.mergeDescription ?? ""
             textArea.onTextChanged: if (textArea.activeFocus) Store.conflicts.setMergeMessage(subject.text, text)
         }
