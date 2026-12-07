@@ -26,6 +26,14 @@ T.TextField {
     property string trailingText
     property bool error: false
     property bool monospace: false
+    /// Enables inline spellcheck when a checker is installed (Theme.spellChecker
+    /// or `spellChecker`). Off by default for Search, Plain and monospace fields.
+    property bool spellCheck: variant === MeridianTextField.Default && !monospace
+    /// Overrides Theme.spellChecker for this field.
+    property var spellChecker: Theme.spellChecker
+    /// Overrides Theme.spellCheckLanguage for this field.
+    property string spellCheckLanguage: Theme.spellCheckLanguage
+    readonly property alias spellCheckHelper: fieldSpellCheck
     /// Increment to shake the field once (a rejected submit).
     property int rejectCount: 0
     /// Items after the clear button (a search-options menu button).
@@ -201,7 +209,16 @@ T.TextField {
         }
     }
 
+    MeridianSpellCheck {
+        id: fieldSpellCheck
+        target: control
+        enabled: control.spellCheck
+        checker: control.spellChecker
+        language: control.spellCheckLanguage
+    }
+
     MeridianTextMenu {
         id: textMenu
+        spellCheck: fieldSpellCheck
     }
 }

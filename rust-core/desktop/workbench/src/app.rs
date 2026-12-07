@@ -18,6 +18,14 @@ use crate::workspace::{NoRemotes, WorkspaceHooks, WorkspaceService};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+/// The platform spell checker for message fields. It holds no repository
+/// state, so it lives outside [`Services`] and survives a startup retry.
+pub fn spell_check() -> Rc<crate::spellcheck::SpellCheckService> {
+    Rc::new(crate::spellcheck::SpellCheckService::new(Box::new(
+        meridian_spellcheck::PlatformSpellChecker::new(),
+    )))
+}
+
 /// Where the window's startup is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StartupPhase {

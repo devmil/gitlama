@@ -34,6 +34,7 @@ Window {
     required property var lineRows
     required property var inspectorBlame
     required property var inspectionWindows
+    property var spellCheck: null
 
     // A command forwarded from the command line brings the window forward.
     Connections {
@@ -65,7 +66,14 @@ Window {
     Binding {
         target: Theme
         property: "textMenuLabels"
-        value: ({ cut: L10n.t("textMenuCut"), copy: L10n.t("textMenuCopy"), paste: L10n.t("textMenuPaste"), selectAll: L10n.t("textMenuSelectAll") })
+        value: ({
+            cut: L10n.t("textMenuCut"),
+            copy: L10n.t("textMenuCopy"),
+            paste: L10n.t("textMenuPaste"),
+            selectAll: L10n.t("textMenuSelectAll"),
+            addToDictionary: L10n.t("textMenuAddToDictionary"),
+            ignoreSpelling: L10n.t("textMenuIgnoreSpelling")
+        })
     }
     Binding {
         target: Theme
@@ -117,6 +125,7 @@ Window {
         Store.stagedRows = stagedRows
         Store.workingDiff = workingDiff
         Store.commit = commit
+        Store.spellCheck = spellCheck
         Store.workflows = workflows
         Store.settings = settings
         Store.conflicts = conflicts

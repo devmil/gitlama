@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+- Check spelling in commit and merge messages. The subject and description of the commit editor and of a resolved merge underline misspelled words; right-click one for suggestions, Add to Dictionary or Ignore. Meridian `7d35235` (`MeridianSpellCheck`, the `meridian_spellcheck` crate) provides the fields and the platform backends: Enchant 2 loaded at runtime on Linux (spell checking stays off when `libenchant-2` or a dictionary is missing), `NSSpellChecker` on macOS and `ISpellChecker` on Windows. The new workbench `SpellCheckService` owns the checker and `SpellCheckState` projects it to QML; other fields (paths, branch names, search) are not checked. The remote helper keeps version 33.
+- Build against devmil-git `a42ec3b`, the `main` merge of devmil-rust-git PR #2. It has the same source as the previous pin `9fa2fcf`, which sat on a topic branch, so behavior and the remote helper (version 33) are unchanged.
 - Update Meridian to meridian_ui `cf2c8ba` (2.2.2 plus the GitLama QML fixes): `MeridianPopover` opens above its trigger when there is no room below and keeps a `space-2` margin to the window (the branch filter editor), `MeridianToolbarButton` centres its icon and label, `MeridianSegmented` dims its segments when disabled and `MeridianSettingsRow` stacks its controls under the label in a narrow row. The remote helper keeps its version.
 
 ## [1.0.0-beta.5] - 2026-12-04

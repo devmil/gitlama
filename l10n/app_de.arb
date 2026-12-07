@@ -2527,6 +2527,8 @@
   "textMenuCopy": "Kopieren",
   "textMenuPaste": "Einfügen",
   "textMenuSelectAll": "Alles auswählen",
+  "textMenuAddToDictionary": "Zum Wörterbuch hinzufügen",
+  "textMenuIgnoreSpelling": "Ignorieren",
   "folderPickerUnavailable": "Es konnte keine Ordnerauswahl geöffnet werden. Installiere ein Desktop-Portal (xdg-desktop-portal mit einem Dateiauswahl-Backend) oder ziehe den Repository-Ordner ins Fenster.",
   "renamedFromHint": "von {path}",
   "workingDiffRenamedFrom": "Umbenannt von {path}",

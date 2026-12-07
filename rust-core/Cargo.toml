@@ -33,11 +33,12 @@ members = [
 gitlama_core = { path = "." }
 gitlama-workbench = { path = "desktop/workbench" }
 gitlama-qt = { path = "desktop/qt" }
+meridian_spellcheck = { git = "https://github.com/devmil/meridian_ui.git", rev = "7d35235a8449a46bfef407f56732795c2158fff0" }
 qtbridge = "=0.2.0"
 futures = { version = "0.3", default-features = false, features = ["std", "executor", "async-await"] }
 gitlama_contract = { path = "contract" }
 gitlama_application = { path = "application", default-features = false }
-devmil-git = { git = "https://github.com/devmil/devmil-rust-git", rev = "9fa2fcf014368cb4122d35b29482fa480c6a05cb", features = ["hosting", "syntax-highlighting"] }
+devmil-git = { git = "https://github.com/devmil/devmil-rust-git", rev = "a42ec3bd202169b8e21feaedc912ac7a7b2c65e8", features = ["hosting", "syntax-highlighting"] }
 cap-std = "=4.0.2"
 cap-primitives = "=4.0.3"
 serde = { version = "1", features = ["derive"] }

@@ -343,6 +343,11 @@ fn main() {
     inspection_windows.borrow_mut().commands = Some(commands.clone());
     let window_registry = Rc::clone(&inspection_windows.borrow().registry);
 
+    let spell_check = Rc::new(RefCell::new(gitlama_qt::SpellCheckState::new(
+        gitlama_workbench::app::spell_check(),
+    )));
+    gitlama_qt::SpellCheckState::attach_qobject(&spell_check);
+
     let driver = Rc::new(Driver {
         inspection_windows: window_registry,
         inspector_blame: Rc::clone(&inspector_blame),
@@ -429,6 +434,7 @@ fn main() {
             "inspectionWindows",
             inspection_windows.borrow().as_qvariant(),
         ),
+        ("spellCheck", spell_check.borrow().as_qvariant()),
         ("patches", patches.borrow().as_qvariant()),
         ("hosting", hosting.borrow().as_qvariant()),
         ("remote", remote.borrow().as_qvariant()),

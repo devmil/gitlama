@@ -353,7 +353,7 @@ dependencies = [
 [[package]]
 name = "devmil-git"
 version = "0.1.0"
-source = "git+https://github.com/devmil/devmil-rust-git?rev=9fa2fcf014368cb4122d35b29482fa480c6a05cb#9fa2fcf014368cb4122d35b29482fa480c6a05cb"
+source = "git+https://github.com/devmil/devmil-rust-git?rev=a42ec3bd202169b8e21feaedc912ac7a7b2c65e8#a42ec3bd202169b8e21feaedc912ac7a7b2c65e8"
 dependencies = [
  "cap-fs-ext",
  "cap-std",
@@ -683,6 +683,7 @@ dependencies = [
  "gitlama_contract",
  "gitlama_core",
  "image",
+ "meridian_spellcheck",
  "serde",
  "serde_json",
  "sha2",
@@ -993,6 +994,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "meridian_spellcheck"
+version = "0.1.0"
+source = "git+https://github.com/devmil/meridian_ui.git?rev=7d35235a8449a46bfef407f56732795c2158fff0#7d35235a8449a46bfef407f56732795c2158fff0"
+dependencies = [
+ "libc",
+ "windows",
 ]
 
 [[package]]
