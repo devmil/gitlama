@@ -19033,7 +19033,7 @@ SOFTWARE.
 ## meridian_spellcheck 0.1.0
 
 Declared license: `MIT OR Apache-2.0`  
-Source: `git+https://github.com/devmil/meridian_ui.git?rev=a258d992301d889546a76252b6dc22e67c94a451#a258d992301d889546a76252b6dc22e67c94a451`
+Source: `git+https://github.com/devmil/meridian_ui.git?rev=c217d3a3809d41cde5a8335cc6a4d01fbe348078#c217d3a3809d41cde5a8335cc6a4d01fbe348078`
 
 No top-level license file was present in the resolved source.
 
