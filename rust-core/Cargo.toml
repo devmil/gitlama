@@ -33,7 +33,7 @@ members = [
 gitlama_core = { path = "." }
 gitlama-workbench = { path = "desktop/workbench" }
 gitlama-qt = { path = "desktop/qt" }
-meridian_spellcheck = { git = "https://github.com/devmil/meridian_ui.git", rev = "7d35235a8449a46bfef407f56732795c2158fff0" }
+meridian_spellcheck = { git = "https://github.com/devmil/meridian_ui.git", rev = "a258d992301d889546a76252b6dc22e67c94a451" }
 qtbridge = "=0.2.0"
 futures = { version = "0.3", default-features = false, features = ["std", "executor", "async-await"] }
 gitlama_contract = { path = "contract" }
