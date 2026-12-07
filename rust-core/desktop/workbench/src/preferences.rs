@@ -1,5 +1,6 @@
 //! The settings dialog's writes:
-//! automatic fetching, shortcuts and the per-repository reset. Appearance
+//! automatic fetching, shortcuts, spell-check languages and the
+//! per-repository reset. Appearance
 //! writes go through the generic appearance patch.
 
 use gitlama_contract::domain::path_identity::NativePathIdentity;
@@ -93,4 +94,76 @@ pub async fn reset_repository(
         )
         .await
         .map_err(|_| "settingsSaveFailed")
+}
+
+/// The most dictionaries a user can check with at once (the stored limit).
+pub const MAX_SPELL_CHECK_LANGUAGES: usize = 32;
+
+/// `current` with `language` added (`enabled`) or removed, in choice order;
+/// None when nothing changes or the tag cannot be stored.
+pub fn toggled_languages(current: &[String], language: &str, enabled: bool) -> Option<Vec<String>> {
+    let valid =
+        !language.is_empty() && language.len() <= 64 && !language.chars().any(char::is_control);
+    let has = current.iter().any(|chosen| chosen == language);
+    if enabled == has || (enabled && (!valid || current.len() >= MAX_SPELL_CHECK_LANGUAGES)) {
+        return None;
+    }
+    let mut next = current.to_vec();
+    if enabled {
+        next.push(language.to_owned());
+    } else {
+        next.retain(|chosen| chosen != language);
+    }
+    Some(next)
+}
+
+/// Adds or removes `language` from the dictionaries messages are checked
+/// with. Returns false when the write failed.
+pub fn set_spell_check_language(settings: &SettingsService, language: &str, enabled: bool) -> bool {
+    let current = settings.with(|document| document.spell_check_languages.clone());
+    let Some(next) = toggled_languages(&current, language, enabled) else {
+        return true;
+    };
+    settings
+        .update(|document| document.spell_check_languages = next)
+        .is_ok()
+}
+
+/// Checks with the system language again (Automatic).
+pub fn reset_spell_check_languages(settings: &SettingsService) -> bool {
+    if settings.with(|document| document.spell_check_languages.is_empty()) {
+        return true;
+    }
+    settings
+        .update(|document| document.spell_check_languages.clear())
+        .is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tags(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    #[test]
+    fn toggling_languages_keeps_choice_order_and_limits() {
+        let chosen = tags(&["en_US"]);
+        assert_eq!(
+            toggled_languages(&chosen, "de_DE", true),
+            Some(tags(&["en_US", "de_DE"]))
+        );
+        assert_eq!(toggled_languages(&chosen, "en_US", true), None);
+        assert_eq!(toggled_languages(&chosen, "en_US", false), Some(Vec::new()));
+        assert_eq!(toggled_languages(&chosen, "fr_FR", false), None);
+        assert_eq!(toggled_languages(&chosen, "", true), None);
+        assert_eq!(toggled_languages(&chosen, "de\n", true), None);
+        let full: Vec<String> = (0..MAX_SPELL_CHECK_LANGUAGES)
+            .map(|i| format!("l{i}"))
+            .collect();
+        assert_eq!(toggled_languages(&full, "de_DE", true), None);
+        // Removing still works at the limit.
+        assert!(toggled_languages(&full, "l0", false).is_some());
+    }
 }

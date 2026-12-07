@@ -35,6 +35,8 @@ const MAX_REPOSITORY_APPEARANCES: usize = 1000;
 const MAX_REPOSITORY_OPTIONS: usize = 1000;
 const MAX_TAB_GROUPS: usize = 64;
 const MAX_TAB_NAME_BYTES: usize = 256;
+const MAX_SPELL_CHECK_LANGUAGES: usize = 32;
+const MAX_SPELL_CHECK_LANGUAGE_BYTES: usize = 64;
 const MAX_AUTO_FETCH_MINUTES: u32 = 24 * 60;
 const MAX_REMOTE_PROFILES: usize = 64;
 const MAX_REMOTE_PROFILE_TEXT: usize = 128;
@@ -107,6 +109,8 @@ struct SettingsDto {
     remote_profiles: Vec<NativeRemoteHostProfile>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     remote_workspaces_enabled: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    spell_check_languages: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -526,6 +530,17 @@ fn check(document: &NativeSettingsDocument) -> Result<(), &'static str> {
     {
         return Err("repository_appearances");
     }
+    let mut languages = HashSet::new();
+    if document.spell_check_languages.len() > MAX_SPELL_CHECK_LANGUAGES
+        || document.spell_check_languages.iter().any(|language| {
+            language.is_empty()
+                || language.len() > MAX_SPELL_CHECK_LANGUAGE_BYTES
+                || language.chars().any(char::is_control)
+                || !languages.insert(language)
+        })
+    {
+        return Err("spell_check_languages");
+    }
     let mut grouped = HashSet::new();
     if document.tab_groups.len() > MAX_TAB_GROUPS
         || document.tab_groups.iter().any(|group| {
@@ -942,6 +957,7 @@ impl From<&NativeSettingsDocument> for SettingsDto {
             tab_groups: value.tab_groups.clone(),
             remote_profiles: value.remote_profiles.clone(),
             remote_workspaces_enabled: value.remote_workspaces_enabled,
+            spell_check_languages: value.spell_check_languages.clone(),
         }
     }
 }
@@ -986,6 +1002,7 @@ impl TryFrom<SettingsDto> for NativeSettingsDocument {
             tab_groups: value.tab_groups,
             remote_profiles: value.remote_profiles,
             remote_workspaces_enabled: value.remote_workspaces_enabled,
+            spell_check_languages: value.spell_check_languages,
         };
         validate(&document)?;
         Ok(document)
@@ -1181,6 +1198,7 @@ mod tests {
             }],
             remote_profiles: Vec::new(),
             remote_workspaces_enabled: false,
+            spell_check_languages: Vec::new(),
         }
     }
 
@@ -1383,6 +1401,42 @@ mod tests {
             })
             .collect();
         assert!(validate(&many).is_err());
+    }
+
+    #[test]
+    fn spell_check_languages_are_bounded_distinct_and_round_trip() {
+        let mut chosen = document();
+        chosen.spell_check_languages = vec!["en_US".into(), "de_DE".into()];
+        assert!(validate(&chosen).is_ok());
+        let stored = SettingsDto::from(&chosen);
+        assert_eq!(
+            NativeSettingsDocument::try_from(stored)
+                .unwrap()
+                .spell_check_languages,
+            chosen.spell_check_languages
+        );
+        for bad in [
+            vec![String::new()],
+            vec!["en\n".to_owned()],
+            vec!["x".repeat(MAX_SPELL_CHECK_LANGUAGE_BYTES + 1)],
+            vec!["en".to_owned(), "en".to_owned()],
+            (0..=MAX_SPELL_CHECK_LANGUAGES)
+                .map(|i| format!("l{i}"))
+                .collect(),
+        ] {
+            let mut invalid = chosen.clone();
+            invalid.spell_check_languages = bad;
+            assert!(validate(&invalid).is_err());
+        }
+        // Older documents have no list and follow the system language.
+        let mut older = serde_json::to_value(SettingsDto::from(&document())).unwrap();
+        assert!(older.get("spellCheckLanguages").is_none());
+        older.as_object_mut().unwrap().remove("spellCheckLanguages");
+        let loaded: SettingsDto = serde_json::from_value(older).unwrap();
+        assert!(NativeSettingsDocument::try_from(loaded)
+            .unwrap()
+            .spell_check_languages
+            .is_empty());
     }
 
     #[test]

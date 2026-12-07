@@ -65,6 +65,7 @@ pub struct Driver {
     pub remote: Rc<RefCell<crate::remote_state::RemoteState>>,
     pub line_selection: Rc<RefCell<crate::line_selection_state::LineSelectionState>>,
     pub line_rows: Rc<RefCell<RowModel>>,
+    pub spell_check: Rc<RefCell<crate::spellcheck_state::SpellCheckState>>,
     /// The history reference scope last seen in the settings; a change
     /// reloads the shown history.
     pub history_other_refs: std::cell::Cell<Option<bool>>,
@@ -483,6 +484,14 @@ impl Driver {
                 settings.page = page;
                 settings.page_changed();
             }
+        }
+        if changed.intersects(Topics::SETTINGS)
+            && let Some(services) = self.app.services()
+        {
+            let languages = services
+                .settings
+                .with(|document| document.spell_check_languages.clone());
+            self.spell_check.borrow_mut().use_languages(languages);
         }
         if changed.intersects(Topics::SETTINGS) {
             if let Some(services) = self.app.services() {

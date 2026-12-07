@@ -19,7 +19,8 @@ mod spellcheck_state {
         pub(crate) available: bool,
         pub(crate) revision: i32,
         /// {state, language, languages, localeLanguage,
-        /// localeDictionaryMissing, distribution, installCommand}
+        /// localeDictionaryMissing, distribution, installCommand, platform,
+        /// chosenLanguages, missingLanguages}
         /// (spellcheck.rs `SpellCheckSetup`).
         pub(crate) setup: Value,
     }
@@ -100,6 +101,19 @@ mod spellcheck_state {
             self.setup_changed();
             // Open fields check with the new dictionaries.
             self.bump();
+        }
+
+        /// Checks with the dictionaries stored in the settings (the driver
+        /// calls this when they change).
+        pub fn use_languages(&mut self, languages: Vec<String>) {
+            let Some(service) = self.service.clone() else {
+                return;
+            };
+            if service.set_languages(languages) {
+                self.setup = setup_value(&service);
+                self.setup_changed();
+                self.bump();
+            }
         }
 
         fn bump(&mut self) {
