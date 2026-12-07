@@ -245,10 +245,7 @@ MeridianSettingsDialog {
             wrapMode: Text.Wrap
             elide: Text.ElideNone
         }
-        // Only Linux needs packages for spell checking; macOS and Windows
-        // ship theirs.
         SpellCheckSettings {
-            visible: Store.isLinux
             width: parent.width
         }
     }

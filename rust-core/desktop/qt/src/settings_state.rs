@@ -293,6 +293,32 @@ mod settings_state {
             });
         }
 
+        /// Adds (`enabled`) or removes `language` from the dictionaries
+        /// commit messages are checked with.
+        #[qslot]
+        fn set_spell_check_language(&self, language: String, enabled: bool) {
+            self.post(move |driver| {
+                let Some(services) = driver.app.services() else {
+                    return;
+                };
+                let saved =
+                    preferences::set_spell_check_language(&services.settings, &language, enabled);
+                driver.settings_result(if saved { "" } else { "settingsSaveFailed" });
+            });
+        }
+
+        /// Checks with the system language again (Automatic).
+        #[qslot]
+        fn reset_spell_check_languages(&self) {
+            self.post(move |driver| {
+                let Some(services) = driver.app.services() else {
+                    return;
+                };
+                let saved = preferences::reset_spell_check_languages(&services.settings);
+                driver.settings_result(if saved { "" } else { "settingsSaveFailed" });
+            });
+        }
+
         /// `value` is "default", "on" or "off" for the active repository.
         #[qslot]
         fn set_repository_auto_fetch(&self, value: String) {

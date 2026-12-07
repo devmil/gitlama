@@ -8,8 +8,15 @@
 //! [`SpellCheckService::setup`] tells the settings whether checking works and,
 //! when it does not, what to install; [`SpellCheckService::probe_again`] looks
 //! again after the user installed it, without a restart.
+//!
+//! The user may choose several dictionaries ([`SpellCheckService::set_languages`],
+//! stored in the settings): a word is then flagged only when every chosen
+//! language rejects it. With none chosen, the system language is used.
 
-use meridian_spellcheck::{SpellCheckStatus, SpellChecker, misspellings_to_json};
+use meridian_spellcheck::{
+    SpellCheckStatus, SpellChecker, check_in_languages, ignore_in_languages, learn_in_languages,
+    misspellings_to_json, suggestions_in_languages,
+};
 use serde::Serialize;
 use std::cell::RefCell;
 
@@ -20,6 +27,8 @@ pub struct SpellCheckService {
     environment: SetupEnvironment,
     checker: RefCell<Box<dyn SpellChecker>>,
     status: RefCell<SpellCheckStatus>,
+    /// The dictionaries the user chose; empty follows the system language.
+    chosen: RefCell<Vec<String>>,
 }
 
 /// The Linux distribution families GitLama knows install commands for.
@@ -121,7 +130,24 @@ pub struct SpellCheckSetup {
     pub distribution: Distribution,
     /// A command that installs what is missing, when the distribution is known.
     pub install_command: Option<String>,
+    /// `linux`, `macos`, `windows` or `other`, for the setup help.
+    pub platform: &'static str,
+    /// The chosen dictionaries that are installed; empty is Automatic.
+    pub chosen_languages: Vec<String>,
+    /// The chosen dictionaries that are no longer installed.
+    pub missing_languages: Vec<String>,
 }
+
+/// This build's platform, as the setup help names it.
+pub const PLATFORM: &str = if cfg!(target_os = "linux") {
+    "linux"
+} else if cfg!(target_os = "macos") {
+    "macos"
+} else if cfg!(target_os = "windows") {
+    "windows"
+} else {
+    "other"
+};
 
 /// The Hunspell dictionary package for `language` on `distribution`.
 fn dictionary_package(distribution: Distribution, language: &str) -> Option<String> {
@@ -170,6 +196,42 @@ impl SpellCheckService {
             environment,
             checker: RefCell::new(checker),
             status: RefCell::new(status),
+            chosen: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// Checks with `languages` from now on (empty: the system language).
+    /// Returns whether the choice changed, so open fields check again.
+    pub fn set_languages(&self, languages: Vec<String>) -> bool {
+        if *self.chosen.borrow() == languages {
+            return false;
+        }
+        *self.chosen.borrow_mut() = languages;
+        true
+    }
+
+    fn installed(&self) -> Vec<String> {
+        match &*self.status.borrow() {
+            SpellCheckStatus::Ready { languages, .. } => languages.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The chosen dictionaries that are installed, or `fallback` (the
+    /// field's language, empty for the system default) when there are none.
+    fn active(&self, fallback: &str) -> Vec<String> {
+        let installed = self.installed();
+        let active: Vec<String> = self
+            .chosen
+            .borrow()
+            .iter()
+            .filter(|language| installed.contains(language))
+            .cloned()
+            .collect();
+        if active.is_empty() {
+            vec![fallback.to_owned()]
+        } else {
+            active
         }
     }
 
@@ -205,6 +267,12 @@ impl SpellCheckService {
             base.eq_ignore_ascii_case(wanted)
         };
         let locale_dictionary_missing = state == "ready" && !languages.iter().any(matches_locale);
+        let (chosen_installed, missing_languages): (Vec<String>, Vec<String>) = self
+            .chosen
+            .borrow()
+            .iter()
+            .cloned()
+            .partition(|chosen| languages.contains(chosen));
         let install = match state {
             "backendMissing" => install_command(env.distribution, wanted, true),
             "noDictionaries" => install_command(env.distribution, wanted, false),
@@ -219,6 +287,9 @@ impl SpellCheckService {
             locale_dictionary_missing,
             distribution: env.distribution,
             install_command: install,
+            platform: PLATFORM,
+            chosen_languages: chosen_installed,
+            missing_languages,
         }
     }
 
@@ -228,7 +299,13 @@ impl SpellCheckService {
         if !self.available() || text.is_empty() {
             return "[]".to_owned();
         }
-        misspellings_to_json(&self.checker.borrow().check(text, language))
+        let active = self.active(language);
+        let tags: Vec<&str> = active.iter().map(String::as_str).collect();
+        misspellings_to_json(&check_in_languages(
+            self.checker.borrow().as_ref(),
+            text,
+            &tags,
+        ))
     }
 
     /// Replacement suggestions for `word`.
@@ -236,7 +313,9 @@ impl SpellCheckService {
         if !self.available() || word.is_empty() {
             return Vec::new();
         }
-        self.checker.borrow().suggestions(word, language)
+        let active = self.active(language);
+        let tags: Vec<&str> = active.iter().map(String::as_str).collect();
+        suggestions_in_languages(self.checker.borrow().as_ref(), word, &tags)
     }
 
     /// Adds `word` to the user's personal dictionary. Returns whether the
@@ -245,7 +324,9 @@ impl SpellCheckService {
         if !self.available() || word.is_empty() {
             return false;
         }
-        self.checker.borrow().learn(word, language);
+        let active = self.active(language);
+        let tags: Vec<&str> = active.iter().map(String::as_str).collect();
+        learn_in_languages(self.checker.borrow().as_ref(), word, &tags);
         true
     }
 
@@ -254,7 +335,9 @@ impl SpellCheckService {
         if !self.available() || word.is_empty() {
             return false;
         }
-        self.checker.borrow().ignore(word, language);
+        let active = self.active(language);
+        let tags: Vec<&str> = active.iter().map(String::as_str).collect();
+        ignore_in_languages(self.checker.borrow().as_ref(), word, &tags);
         true
     }
 }
@@ -270,6 +353,7 @@ mod tests {
         learned: Vec<String>,
         ignored: Vec<String>,
         checked: usize,
+        languages: Vec<String>,
     }
 
     struct FakeChecker {
@@ -281,29 +365,48 @@ mod tests {
         fn is_available(&self) -> bool {
             matches!(self.status, SpellCheckStatus::Ready { .. })
         }
-        fn check(&self, text: &str, _language: &str) -> Vec<Misspelling> {
-            self.calls.lock().unwrap().checked += 1;
-            text.find("teh")
-                .map(|start| {
-                    vec![Misspelling {
+        /// "teh" is wrong everywhere, "haus" outside German.
+        fn check(&self, text: &str, language: &str) -> Vec<Misspelling> {
+            let mut calls = self.calls.lock().unwrap();
+            calls.checked += 1;
+            calls.languages.push(language.to_owned());
+            let mut wrong = vec!["teh"];
+            if !language.starts_with("de") {
+                wrong.push("haus");
+            }
+            let mut found: Vec<Misspelling> = wrong
+                .into_iter()
+                .filter_map(|word| {
+                    text.find(word).map(|start| Misspelling {
                         start: text[..start].encode_utf16().count(),
-                        length: 3,
-                    }]
+                        length: word.len(),
+                    })
                 })
-                .unwrap_or_default()
+                .collect();
+            found.sort_by_key(|range| range.start);
+            found
         }
-        fn suggestions(&self, word: &str, _language: &str) -> Vec<String> {
-            if word == "teh" {
-                vec!["the".to_owned()]
-            } else {
-                Vec::new()
+        fn suggestions(&self, word: &str, language: &str) -> Vec<String> {
+            match (word, language) {
+                ("teh", _) => vec!["the".to_owned()],
+                ("hous", "de_DE") => vec!["Haus".to_owned()],
+                ("hous", _) => vec!["house".to_owned()],
+                _ => Vec::new(),
             }
         }
-        fn learn(&self, word: &str, _language: &str) {
-            self.calls.lock().unwrap().learned.push(word.to_owned());
+        fn learn(&self, word: &str, language: &str) {
+            self.calls
+                .lock()
+                .unwrap()
+                .learned
+                .push(format!("{word} {language}").trim().to_owned());
         }
-        fn ignore(&self, word: &str, _language: &str) {
-            self.calls.lock().unwrap().ignored.push(word.to_owned());
+        fn ignore(&self, word: &str, language: &str) {
+            self.calls
+                .lock()
+                .unwrap()
+                .ignored
+                .push(format!("{word} {language}").trim().to_owned());
         }
         fn languages(&self) -> Vec<String> {
             Vec::new()
@@ -384,8 +487,49 @@ mod tests {
         assert!(spell.ignore("rebased", "en_US"));
         assert!(!spell.learn("", "en_US"));
         let calls = calls.lock().unwrap();
-        assert_eq!(calls.learned, vec!["GitLama".to_owned()]);
-        assert_eq!(calls.ignored, vec!["rebased".to_owned()]);
+        assert_eq!(calls.learned, vec!["GitLama en_US".to_owned()]);
+        assert_eq!(calls.ignored, vec!["rebased en_US".to_owned()]);
+    }
+
+    #[test]
+    fn several_languages_flag_only_what_all_reject() {
+        let (spell, calls) = service_with(
+            vec![ready(&["de_DE", "en_US"])],
+            env(Distribution::Arch, "en"),
+        );
+        // Automatic: the field's language only.
+        assert_eq!(
+            spell.check_json("teh haus", ""),
+            r#"[{"start":0,"length":3},{"start":4,"length":4}]"#
+        );
+        assert!(spell.set_languages(vec!["en_US".into(), "de_DE".into()]));
+        assert!(!spell.set_languages(vec!["en_US".into(), "de_DE".into()]));
+        assert_eq!(
+            spell.check_json("teh haus", ""),
+            r#"[{"start":0,"length":3}]"#
+        );
+        assert_eq!(
+            spell.suggestions("hous", ""),
+            vec!["house".to_owned(), "Haus".to_owned()]
+        );
+        assert!(spell.learn("GitLama", ""));
+        let setup = spell.setup();
+        assert_eq!(setup.chosen_languages, vec!["en_US", "de_DE"]);
+        assert!(setup.missing_languages.is_empty());
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.learned, vec!["GitLama en_US", "GitLama de_DE"]);
+        assert!(calls.languages.contains(&"de_DE".to_owned()));
+    }
+
+    #[test]
+    fn a_chosen_dictionary_that_was_removed_falls_back() {
+        let (spell, _) = service_with(vec![ready(&["en_US"])], env(Distribution::Arch, "en"));
+        spell.set_languages(vec!["de_DE".into()]);
+        // Only de_DE was chosen and it is gone: the system default checks.
+        assert_eq!(spell.check_json("haus", ""), r#"[{"start":0,"length":4}]"#);
+        let setup = spell.setup();
+        assert!(setup.chosen_languages.is_empty());
+        assert_eq!(setup.missing_languages, vec!["de_DE"]);
     }
 
     #[test]

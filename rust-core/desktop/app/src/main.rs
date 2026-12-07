@@ -357,6 +357,7 @@ fn main() {
         remote: Rc::clone(&remote),
         line_selection: Rc::clone(&line_selection),
         line_rows: Rc::clone(&line_rows),
+        spell_check: Rc::clone(&spell_check),
         conflicts: Rc::clone(&conflicts),
         conflict_rows: Rc::clone(&conflict_rows),
         settings: Rc::clone(&settings),

@@ -261,6 +261,10 @@ pub struct NativeSettingsDocument {
     /// load, and written as true so those versions keep showing them.
     #[serde(default)]
     pub remote_workspaces_enabled: bool,
+    /// The dictionaries commit messages are checked with, as the platform
+    /// spell checker names them; empty follows the system language.
+    #[serde(default)]
+    pub spell_check_languages: Vec<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
