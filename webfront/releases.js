@@ -94,11 +94,40 @@
     return "AppImage";
   }
 
-  function copyChecksum(button, asset) {
-    const restore = () => { button.textContent = "SHA-256"; };
+  function copyText(button, label, value) {
+    const restore = () => { button.textContent = label; };
     const done = (text) => { button.textContent = text; setTimeout(restore, 1600); };
-    if (!navigator.clipboard) { window.prompt("SHA-256", asset.sha256); return; }
-    navigator.clipboard.writeText(asset.sha256).then(() => done(t("release.copied")), () => done(t("release.copyFailed")));
+    if (!navigator.clipboard) { window.prompt(label, value); return; }
+    navigator.clipboard.writeText(value).then(() => done(t("release.copied")), () => done(t("release.copyFailed")));
+  }
+
+  // The shell command that installs a downloaded Linux package from the
+  // download folder; only for file names made of safe characters.
+  const installCommands = {
+    "pkg.tar.zst": (file) => `sudo pacman -U ./${file}`,
+    deb: (file) => `sudo apt install ./${file}`,
+    rpm: (file) => `sudo dnf install ./${file}`,
+    AppImage: (file) => `chmod +x ${file} && ./${file}`,
+    "tar.gz": (file) => `tar -xzf ${file}`,
+  };
+
+  function installCommand(asset) {
+    const command = installCommands[asset.format];
+    if (!command || typeof asset.file !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._+-]*$/.test(asset.file)) return null;
+    return command(asset.file);
+  }
+
+  function commandRow(asset) {
+    const command = installCommand(asset);
+    if (!command) return null;
+    const row = element("span", "asset-command");
+    const code = element("code", "", command);
+    const copy = element("button", "sha", t("release.copy"));
+    copy.type = "button";
+    copy.setAttribute("aria-label", t("release.copyCommand", { file: asset.file }));
+    copy.addEventListener("click", () => copyText(copy, t("release.copy"), command));
+    row.append(code, copy);
+    return row;
   }
 
   function assetRow(asset, suggested) {
@@ -120,13 +149,15 @@
       sha.type = "button";
       sha.title = asset.sha256;
       sha.setAttribute("aria-label", t("release.copyChecksum", { file: asset.file }));
-      sha.addEventListener("click", () => copyChecksum(sha, asset));
+      sha.addEventListener("click", () => copyText(sha, "SHA-256", asset.sha256));
       tail.append(sha);
     }
     const get = element("span", "asset-get");
     get.append(icon("assets/icons/download.svg"));
     tail.append(get);
     row.append(icons, text, meta, tail);
+    const command = commandRow(asset);
+    if (command) row.append(command);
     return row;
   }
 
