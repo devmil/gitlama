@@ -257,6 +257,7 @@ impl Services {
             Rc::clone(&calls),
             Rc::clone(&workspace),
             Rc::clone(&transfers),
+            Rc::clone(&busy),
             Rc::clone(&prompts),
             Rc::clone(&notices),
         );
