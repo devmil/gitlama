@@ -31,6 +31,13 @@ pub enum BusyActivity {
     /// Staging, unstaging or discarding: "stage" or "discard".
     Changes(&'static str),
     Commit,
+    /// A branch, tag or remote change: its kind (createBranch, ...), the
+    /// reference name and whether it also checks the branch out.
+    RefMutation {
+        kind: &'static str,
+        name: String,
+        checkout: bool,
+    },
 }
 
 impl BusyActivity {
@@ -88,6 +95,16 @@ impl BusyActivity {
                 Value::Null,
             ),
             Self::Commit => ("commitBusy", Value::Null),
+            Self::RefMutation {
+                kind,
+                name,
+                checkout,
+            } => match *kind {
+                "createBranch" if *checkout => ("refBusyCreateCheckout", json!({"name": name})),
+                "createBranch" => ("refBusyCreateBranch", json!({"name": name})),
+                "checkoutBranch" => ("refBusyCheckout", json!({"name": name})),
+                _ => ("refBusyUpdate", Value::Null),
+            },
         }
     }
 }
@@ -234,5 +251,26 @@ mod tests {
             BusyActivity::Changes("discard").label().0,
             "changesBusyDiscard"
         );
+    }
+
+    #[test]
+    fn reference_changes_name_the_branch_they_switch_to() {
+        let activity = |kind, checkout| BusyActivity::RefMutation {
+            kind,
+            name: "feature".to_owned(),
+            checkout,
+        };
+        let (key, args) = activity("createBranch", true).label();
+        assert_eq!(key, "refBusyCreateCheckout");
+        assert_eq!(args["name"], "feature");
+        assert_eq!(
+            activity("createBranch", false).label().0,
+            "refBusyCreateBranch"
+        );
+        assert_eq!(
+            activity("checkoutBranch", false).label().0,
+            "refBusyCheckout"
+        );
+        assert_eq!(activity("deleteTag", false).label().0, "refBusyUpdate");
     }
 }

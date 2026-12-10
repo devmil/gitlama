@@ -5,6 +5,7 @@
 //! branches and deleting remote branches.
 
 use crate::backend::SessionCalls;
+use crate::busy::{BusyActivity, BusyService};
 use crate::notices::Notices;
 use crate::prompts::Prompts;
 use crate::session::{FailureCode, SessionError, SessionIdentity};
@@ -176,6 +177,7 @@ pub struct RefService {
     calls: Rc<dyn SessionCalls>,
     workspace: Rc<WorkspaceService>,
     transfers: Rc<TransferService>,
+    busy: Rc<BusyService>,
     prompts: Rc<Prompts>,
     notices: Rc<Notices>,
 }
@@ -193,6 +195,7 @@ impl RefService {
         calls: Rc<dyn SessionCalls>,
         workspace: Rc<WorkspaceService>,
         transfers: Rc<TransferService>,
+        busy: Rc<BusyService>,
         prompts: Rc<Prompts>,
         notices: Rc<Notices>,
     ) -> Rc<Self> {
@@ -200,6 +203,7 @@ impl RefService {
             calls,
             workspace,
             transfers,
+            busy,
             prompts,
             notices,
         })
@@ -333,6 +337,10 @@ impl RefService {
         if !confirmed || !same() {
             return false;
         }
+        if self.busy.is_blocked(self.workspace.active_tab_id()) {
+            self.notices.status("commandRepositoryBusy", Value::Null);
+            return false;
+        }
         let mut remote_tag_deleted = false;
         for remote in &request.remote_names {
             let succeeded = self
@@ -363,15 +371,20 @@ impl RefService {
                 return false;
             }
         }
-        let result = match self
-            .calls
-            .repository_session_ref_mutation_execute(
-                identity.native_id,
-                identity.generation,
-                preview.token,
-            )
-            .await
-        {
+        // The tab waits for the change (a checkout can rewrite the whole
+        // working tree) with its other commands held.
+        let tab = self.workspace.active_tab_id();
+        let activity = BusyActivity::RefMutation {
+            kind: kind_name(request.native.kind),
+            name: request.native.name.clone().unwrap_or_default(),
+            checkout: request.native.checkout,
+        };
+        let execute = self.calls.repository_session_ref_mutation_execute(
+            identity.native_id,
+            identity.generation,
+            preview.token,
+        );
+        let result = match self.busy.run(tab, activity, true, None, execute).await {
             Ok(result) => result,
             Err(error) => {
                 self.report_failure(SessionError::from(error).code(), remote_tag_deleted);

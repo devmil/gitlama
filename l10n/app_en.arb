@@ -8928,6 +8928,37 @@
   "@commitCheckoutBusy": {
     "description": "Detached commit checkout confirmation or action."
   },
+  "refBusyCreateCheckout": "Creating and checking out {name}…",
+  "@refBusyCreateCheckout": {
+    "description": "Shown over the repository while a branch, tag or remote change runs.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refBusyCreateBranch": "Creating branch {name}…",
+  "@refBusyCreateBranch": {
+    "description": "Shown over the repository while a branch, tag or remote change runs.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refBusyCheckout": "Checking out {name}…",
+  "@refBusyCheckout": {
+    "description": "Shown over the repository while a branch, tag or remote change runs.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "refBusyUpdate": "Updating references…",
+  "@refBusyUpdate": {
+    "description": "Shown over the repository while a branch, tag or remote change runs."
+  },
   "hostingStepPublicClient": "Disable “Confidential Client” (or enable “Public Client”) for this application. GitLama uses PKCE without a client secret.",
   "@hostingStepPublicClient": {
     "description": "Public OAuth client setup and client configuration rejection."
