@@ -241,4 +241,43 @@ setTimeout(() => process.exit(shown.hidden ? 0 : 1), 50);
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_linux_packages_show_a_copyable_install_command(self) -> None:
+        harness = r"""
+const fs = require("fs");
+const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const made = [];
+const element = (tag) => {
+  const node = { tag, children: [], dataset: {}, style: { setProperty() {} }, className: "", textContent: "",
+    setAttribute() {}, addEventListener() {}, append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; } };
+  made.push(node);
+  return node;
+};
+global.window = {};
+global.navigator = { userAgent: "", platform: "Linux", maxTouchPoints: 0 };
+const grid = element("div");
+global.document = {
+  getElementById: (id) => id === "download-grid" ? grid : id === "release-status" ? {} : null,
+  createElement: element,
+};
+global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(data) });
+require(process.argv[1]);
+setTimeout(() => {
+  const commands = made.filter((n) => n.className === "asset-command").map((n) => n.children[0].textContent);
+  console.log(JSON.stringify(commands));
+}, 50);
+"""
+        index = ROOT_WEB / "_data/releases.json"
+        result = subprocess.run(["node", "-e", harness, str(ROOT_WEB / "releases.js"), str(index)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = json.loads(result.stdout)
+        files = {a["format"]: a["file"] for a in json.loads(index.read_text())["latest"]["assets"]}
+        self.assertIn(f"sudo pacman -U ./{files['pkg.tar.zst']}", commands)
+        self.assertIn(f"sudo apt install ./{files['deb']}", commands)
+        self.assertIn(f"sudo dnf install ./{files['rpm']}", commands)
+        self.assertEqual(len(commands), 5)
+
+
 if __name__ == "__main__": unittest.main()
