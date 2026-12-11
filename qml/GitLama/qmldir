@@ -17,6 +17,7 @@ WindowGeometry 1.0 WindowGeometry.qml
 LocalTabFailure 1.0 LocalTabFailure.qml
 DevControl 1.0 DevControl.qml
 singleton Labels 1.0 Labels.qml
+singleton RelativeClock 1.0 RelativeClock.qml
 singleton Notifications 1.0 Notifications.qml
 AboutDialog 1.0 AboutDialog.qml
 Actions 1.0 Actions.qml

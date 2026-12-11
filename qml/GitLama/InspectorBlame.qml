@@ -17,11 +17,11 @@ Item {
     readonly property real lineHeight: GitLamaLayout.diffLineHeight
     property real widest: 0
 
-    // How long ago the line changed, compactly.
+    // How long ago the line changed, compactly, refreshed with RelativeClock.
     function age(seconds) {
         if (seconds <= 0)
             return ""
-        const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - seconds)
+        const elapsed = Math.max(0, Math.floor(RelativeClock.now / 1000) - seconds)
         if (elapsed < 3600)
             return L10n.tn("blameAgeMinutes", { count: Math.max(1, Math.floor(elapsed / 60)) })
         if (elapsed < 86400)

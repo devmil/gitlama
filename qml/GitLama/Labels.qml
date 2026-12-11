@@ -128,6 +128,10 @@ QtObject {
         return value.length <= 8 ? value : value.substring(0, 8)
     }
 
+    /// A commit date in the chosen format ("iso", "local" or "relative").
+    /// Without `now`, a relative date is measured from `RelativeClock.now`,
+    /// so a binding that shows one re-evaluates each minute; the other
+    /// formats never read the clock.
     function historyDate(seconds, format, now) {
         if (!seconds)
             return ""
@@ -137,7 +141,7 @@ QtObject {
         const medium = () => value.toLocaleDateString(Qt.locale(L10n.locale), "MMM d, yyyy")
         if (format === "local")
             return medium()
-        const difference = (now ?? Date.now()) - value.getTime()
+        const difference = (now ?? RelativeClock.now) - value.getTime()
         const minutes = Math.floor(difference / 60000)
         if (difference < 0 || minutes < 1)
             return L10n.t("historyDateNow")
