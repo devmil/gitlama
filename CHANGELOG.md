@@ -54,6 +54,9 @@
 
 ## Unreleased Beta
 
+- Recall recent commit messages in the commit editor. The subject field has a Recent messages button (history icon) that lists the current HEAD's recent messages (the existing commit tools, repeats and blank subjects dropped) in a native menu; Up in an empty subject recalls the newest, Up and Down step through older and newer ones, and Down past the newest or Escape brings back the previous draft. Editing a recalled message keeps it. `CommitMessageHistory` holds the transient browsing state; the editor loads the tools for each HEAD, and `CommitState` now reports `toolsHead` so a tab never offers another worktree's messages. The options dialog keeps its Recent menu. The remote helper keeps its version.
+- Select and copy commit details in the commit summary. The subject (in its heading type) and the short hash are selectable text, the chevron is now a Show details/Hide details button, and the disclosed details add the full commit SHA, the parent SHAs and the author date to the selectable author, co-author, committer and message values. Built on meridian_ui `f3dde49`, whose `MeridianSelectableText` takes every `MeridianText` role. The remote helper keeps its version.
+
 ## [1.0.0-beta.6] - 2026-12-10
 
 - Check spelling in commit and merge messages. The subject and description of the commit editor and of a resolved merge underline misspelled words; right-click one for suggestions, Add to Dictionary or Ignore. Meridian `7d35235` (`MeridianSpellCheck`, the `meridian_spellcheck` crate) provides the fields and the platform backends: Enchant 2 loaded at runtime on Linux (spell checking stays off when `libenchant-2` or a dictionary is missing), `NSSpellChecker` on macOS and `ISpellChecker` on Windows. The new workbench `SpellCheckService` owns the checker and `SpellCheckState` projects it to QML; other fields (paths, branch names, search) are not checked. The remote helper keeps version 33.

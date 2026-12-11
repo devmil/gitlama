@@ -39,7 +39,8 @@ mod commit_state {
         /// {tabId, subject, description}: the draft of the active worktree,
         /// published when the tab changes.
         pub(crate) draft: Value,
-        /// {busy, failure, outcomeUnknown, succeeded, template, recent}.
+        /// {busy, failure, outcomeUnknown, succeeded, template, recent,
+        /// toolsHead, toolsFailed}.
         pub(crate) state: Value,
     }
 
@@ -151,7 +152,8 @@ mod commit_state {
         }
 
         /// Loads the recent messages and template of the active session at
-        /// its HEAD; `toolsFailed` tells when they could not be read.
+        /// its HEAD (`toolsHead`); `toolsFailed` tells when they could not be
+        /// read.
         #[qslot]
         fn load_tools(&self) {
             self.post(|driver| {
@@ -162,9 +164,12 @@ mod commit_state {
                 let commit = Rc::clone(&services.commit);
                 let state = Rc::clone(&driver.commit);
                 rt::spawn_detached(async move {
-                    let tools = commit.tools(session, head).await;
+                    let tools = commit.tools(session, head.clone()).await;
                     let mut shown = state.borrow_mut();
                     shown.state["toolsFailed"] = json!(tools.is_none());
+                    // The HEAD the recent messages belong to, so the editor
+                    // never offers another worktree's history.
+                    shown.state["toolsHead"] = json!(head);
                     let Some(tools) = tools else {
                         shown.state_changed();
                         return;

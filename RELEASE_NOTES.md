@@ -51,6 +51,9 @@
 
 ## Unreleased Beta
 
+- Reuse an earlier commit message: press Up in an empty commit subject to step through recent messages, or pick one from the new history button in the subject field. Down or Escape brings back what you had typed.
+- Select and copy anything in a commit's details: its subject, hash, parents, author, dates and message.
+
 ## [1.0.0-beta.6] - 2026-12-10
 
 - GitLama now checks spelling as you write commit and merge messages. Misspelled words are underlined; right-click one to pick a suggestion, add it to your dictionary or ignore it. On Linux this needs Enchant and a dictionary installed; Settings › Git shows whether spell checking works and, if not, what to install, with the command for your distribution.

@@ -1784,6 +1784,26 @@
   "@historyCommitDate": {
     "description": "Commit date label."
   },
+  "historyCommitId": "Commit",
+  "@historyCommitId": {
+    "description": "Full commit SHA label in the commit details."
+  },
+  "historyParents": "Parents",
+  "@historyParents": {
+    "description": "Parent commit SHAs label in the commit details."
+  },
+  "historyAuthorDate": "Author date",
+  "@historyAuthorDate": {
+    "description": "Author date label in the commit details."
+  },
+  "historyShowDetails": "Show details",
+  "@historyShowDetails": {
+    "description": "Discloses the commit details below the subject."
+  },
+  "historyHideDetails": "Hide details",
+  "@historyHideDetails": {
+    "description": "Hides the commit details below the subject."
+  },
   "historyBlameBefore": "Go before this change",
   "blameAgeMinutes": "{count} min",
   "@blameAgeMinutes": {
@@ -2608,6 +2628,14 @@
   "commitRecent": "Recent",
   "@commitRecent": {
     "description": "Opens recent commit messages."
+  },
+  "commitRecentMessages": "Recent messages",
+  "@commitRecentMessages": {
+    "description": "Opens recent commit messages from the commit editor."
+  },
+  "commitRecentMessagesTooltip": "Recent messages (Up in an empty subject)",
+  "@commitRecentMessagesTooltip": {
+    "description": "Tooltip of the recent messages button; Up in an empty subject steps through them."
   },
   "commitSigning": "Commit signing",
   "@commitSigning": {
