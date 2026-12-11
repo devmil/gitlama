@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.7] - 2026-12-11
+
 - Reuse an earlier commit message: press Up in an empty commit subject to step through recent messages, or pick one from the new history button in the subject field. Down or Escape brings back what you had typed.
 - Relative dates in History, such as "5 minutes ago", now keep counting while GitLama is open instead of waiting for the history to reload.
 - Select and copy anything in a commit's details: its subject, hash, parents, author, dates and message.

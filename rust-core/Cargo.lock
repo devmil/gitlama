@@ -718,7 +718,7 @@ dependencies = [
 
 [[package]]
 name = "gitlama_core"
-version = "1.0.0-beta.6"
+version = "1.0.0-beta.7"
 dependencies = [
  "devmil-git",
  "devmil-logging",
