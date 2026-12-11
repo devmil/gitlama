@@ -93,6 +93,7 @@ QtObject {
     readonly property real dialogWorkflowWidth: 760
     readonly property real dialogMaxWidth: 560
     readonly property real toastWidth: 360
+    readonly property real busyOverlayMaxWidth: 440
     readonly property real sheetMaxWidth: 560
     readonly property real sheetHandleWidth: 36
     readonly property real sheetHandleHeight: 4

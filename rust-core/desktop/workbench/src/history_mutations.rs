@@ -299,8 +299,15 @@ impl HistoryMutations {
         target: String,
     ) -> Result<NativeConflictPredictionResult, SessionError> {
         let start = self
-            .calls
-            .repository_session_conflict_prediction_begin(identity.native_id, identity.generation)
+            .busy
+            .hold(
+                Some(tab),
+                BusyActivity::ConflictPrediction,
+                self.calls.repository_session_conflict_prediction_begin(
+                    identity.native_id,
+                    identity.generation,
+                ),
+            )
             .await
             .map_err(SessionError::from)?;
         let Some(token) = start.token else {
@@ -408,12 +415,18 @@ impl HistoryMutations {
                 .unwrap_or(false),
             no_commit: answer["noCommit"].as_bool().unwrap_or(false),
         };
+        // Reading the preview can wait for a refresh of a large repository:
+        // the tab is held and says so instead of looking idle.
         let preview = match self
-            .calls
-            .repository_session_history_mutation_preview(
-                identity.native_id,
-                identity.generation,
-                request,
+            .busy
+            .hold(
+                Some(tab),
+                BusyActivity::Preparing(kind_name(kind)),
+                self.calls.repository_session_history_mutation_preview(
+                    identity.native_id,
+                    identity.generation,
+                    request,
+                ),
             )
             .await
         {

@@ -280,11 +280,15 @@ impl RefService {
         };
         let same = || self.identity() == Some(identity);
         let preview = match self
-            .calls
-            .repository_session_ref_mutation_preview(
-                identity.native_id,
-                identity.generation,
-                request.native.clone(),
+            .busy
+            .hold(
+                self.workspace.active_tab_id(),
+                BusyActivity::Preparing("ref"),
+                self.calls.repository_session_ref_mutation_preview(
+                    identity.native_id,
+                    identity.generation,
+                    request.native.clone(),
+                ),
             )
             .await
         {
@@ -547,12 +551,17 @@ impl RefService {
         };
         let mut state = NativeRefMutationExecutionState::Completed;
         for request in requests {
+            let tab = self.workspace.active_tab_id();
             let preview = match self
-                .calls
-                .repository_session_ref_mutation_preview(
-                    identity.native_id,
-                    identity.generation,
-                    request.clone(),
+                .busy
+                .hold(
+                    tab,
+                    BusyActivity::Preparing("ref"),
+                    self.calls.repository_session_ref_mutation_preview(
+                        identity.native_id,
+                        identity.generation,
+                        request.clone(),
+                    ),
                 )
                 .await
             {
@@ -588,12 +597,21 @@ impl RefService {
                     return;
                 }
             }
+            let activity = BusyActivity::RefMutation {
+                kind: kind_name(request.kind),
+                name: request.name.clone().unwrap_or_default(),
+                checkout: request.checkout,
+            };
             match self
-                .calls
-                .repository_session_ref_mutation_execute(
-                    identity.native_id,
-                    identity.generation,
-                    preview.token,
+                .busy
+                .hold(
+                    tab,
+                    activity,
+                    self.calls.repository_session_ref_mutation_execute(
+                        identity.native_id,
+                        identity.generation,
+                        preview.token,
+                    ),
                 )
                 .await
             {

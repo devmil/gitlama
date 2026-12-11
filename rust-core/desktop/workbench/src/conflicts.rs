@@ -2,6 +2,7 @@
 //! repository session, so unsaved choices survive switching tabs and files.
 
 use crate::backend::SessionCalls;
+use crate::busy::{BusyActivity, BusyService};
 use crate::changes::ChangesService;
 use crate::conflict_draft::{MergeDraft, has_conflict_markers, marker_count, string};
 use crate::notices::Notices;
@@ -392,6 +393,7 @@ fn snapshot_of(
 pub struct ConflictService {
     calls: Rc<dyn SessionCalls>,
     workspace: Rc<WorkspaceService>,
+    busy: Rc<BusyService>,
     changes: Rc<ChangesService>,
     prompts: Rc<Prompts>,
     notices: Rc<Notices>,
@@ -404,6 +406,7 @@ impl ConflictService {
     pub fn new(
         calls: Rc<dyn SessionCalls>,
         workspace: Rc<WorkspaceService>,
+        busy: Rc<BusyService>,
         changes: Rc<ChangesService>,
         prompts: Rc<Prompts>,
         notices: Rc<Notices>,
@@ -412,6 +415,7 @@ impl ConflictService {
         Rc::new(Self {
             calls,
             workspace,
+            busy,
             changes,
             prompts,
             notices,
@@ -1099,7 +1103,15 @@ impl ConflictService {
                 action,
             )
         };
-        match call.await {
+        // Continuing can replay many commits and Abort rewrites the working
+        // tree: the tab is held until Git stops.
+        let activity = BusyActivity::Sequencer(match action {
+            NativeConflictSequencerAction::Abort => "abort",
+            NativeConflictSequencerAction::Skip => "skip",
+            NativeConflictSequencerAction::Continue => "continue",
+        });
+        let tab = self.workspace.active_tab_id();
+        match self.busy.hold(tab, activity, call).await {
             Ok(result) => {
                 let key = match result.state {
                     NativeConflictContinuationState::Completed => "conflictCompleted",

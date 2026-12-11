@@ -4,6 +4,7 @@
 //! A pull follows HEAD so History reveals where it moved.
 
 use crate::backend::SessionCalls;
+use crate::busy::{BusyActivity, BusyService};
 use crate::diagnostics;
 use crate::notices::Notices;
 use crate::notify::{Notifier, Topics};
@@ -291,6 +292,7 @@ impl FinishedTransfers {
 pub struct TransferService {
     calls: Rc<dyn SessionCalls>,
     workspace: Rc<WorkspaceService>,
+    busy: Rc<BusyService>,
     prompts: Rc<Prompts>,
     notices: Rc<Notices>,
     notifier: Notifier,
@@ -308,6 +310,7 @@ impl TransferService {
     pub fn new(
         calls: Rc<dyn SessionCalls>,
         workspace: Rc<WorkspaceService>,
+        busy: Rc<BusyService>,
         prompts: Rc<Prompts>,
         notices: Rc<Notices>,
         sync: Rc<crate::sync::SyncTracker>,
@@ -316,6 +319,7 @@ impl TransferService {
         Rc::new(Self {
             calls,
             workspace,
+            busy,
             prompts,
             notices,
             notifier,
@@ -386,15 +390,20 @@ impl TransferService {
             return false;
         };
         let identity = session.identity;
-        let preview = match self
-            .calls
-            .repository_session_transfer_preview(
-                identity.native_id,
-                identity.generation,
-                request.clone(),
-            )
-            .await
-        {
+        let read = self.calls.repository_session_transfer_preview(
+            identity.native_id,
+            identity.generation,
+            request.clone(),
+        );
+        // A pull's preview can wait for a refresh; the tab says so. Fetch and
+        // push leave the working tree alone and keep the tab usable.
+        let preview = match if request.kind == NativeTransferKind::Pull {
+            self.busy
+                .hold(Some(tab), BusyActivity::Preparing("pull"), read)
+                .await
+        } else {
+            read.await
+        } {
             Ok(result) => match (result.preview, result.failure) {
                 (Some(preview), None) => preview,
                 (_, Some(failure)) => {
@@ -416,7 +425,7 @@ impl TransferService {
             "transfer_preview_finished",
             &[("kind", (request.kind as u64).into())],
         );
-        let mut result = match self.run(identity, &preview, None).await {
+        let mut result = match self.run(tab, identity, &preview, None).await {
             Ok(result) => result,
             Err(error) => {
                 self.report_session_failure(error);
@@ -495,7 +504,7 @@ impl TransferService {
             if !accept {
                 return false;
             }
-            result = match self.run(identity, &preview, None).await {
+            result = match self.run(tab, identity, &preview, None).await {
                 Ok(result) => result,
                 Err(error) => {
                     self.report_session_failure(error);
@@ -521,7 +530,7 @@ impl TransferService {
                 answer["secret"].as_str().map(str::to_owned),
                 answer["token"].as_bool().unwrap_or(false),
             );
-            result = match self.run(identity, &preview, Some(credentials)).await {
+            result = match self.run(tab, identity, &preview, Some(credentials)).await {
                 Ok(result) => result,
                 Err(error) => {
                     self.report_session_failure(error);
@@ -641,6 +650,7 @@ impl TransferService {
 
     async fn run(
         &self,
+        tab: u64,
         identity: SessionIdentity,
         preview: &NativeTransferPreview,
         credentials: Option<(Option<String>, Option<String>, bool)>,
@@ -667,13 +677,40 @@ impl TransferService {
                 ),
         };
         let result = if preview.kind == NativeTransferKind::Pull {
-            self.workspace
-                .following_head(identity, call, |result| {
-                    matches!(
-                        result,
-                        Ok(result) if matches!(result.state, NativeTransferExecutionState::Completed | NativeTransferExecutionState::ReconciledWithWarning)
-                    )
-                })
+            // A pull rewrites the working tree: the tab is held until it
+            // ends, and Cancel stops the transfer.
+            let calls = Rc::clone(&self.calls);
+            let token = preview.token;
+            let cancel: Rc<dyn Fn()> = Rc::new(move || {
+                let calls = Rc::clone(&calls);
+                crate::rt::spawn_detached(async move {
+                    drop(
+                        calls
+                            .repository_session_transfer_cancel(
+                                identity.native_id,
+                                identity.generation,
+                                token,
+                            )
+                            .await,
+                    );
+                });
+            });
+            let following = self.workspace.following_head(identity, call, |result| {
+                matches!(
+                    result,
+                    Ok(result) if matches!(result.state, NativeTransferExecutionState::Completed | NativeTransferExecutionState::ReconciledWithWarning)
+                )
+            });
+            self.busy
+                .run(
+                    Some(tab),
+                    BusyActivity::Pull {
+                        remote: preview.remote.clone(),
+                    },
+                    true,
+                    Some(cancel),
+                    following,
+                )
                 .await
         } else {
             call.await

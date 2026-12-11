@@ -342,6 +342,7 @@ impl Driver {
                         "args": args,
                         "cancellable": operation.cancel.is_some(),
                         "canceling": operation.canceling.get(),
+                        "startedAt": operation.started_at_unix_ms,
                     })
                 });
             let work = services

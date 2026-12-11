@@ -209,7 +209,20 @@ Rectangle {
                 anchors.fill: parent
                 active: busy !== null && busy !== undefined
                 sourceComponent: MeridianBusyOverlay {
+                    id: busyOverlay
                     message: busyLoader.busy ? L10n.tn(busyLoader.busy.key, busyLoader.busy.args ?? ({})) : ""
+                    // How long it runs, once that is worth saying; the clock
+                    // ticks only while the overlay holds the tab.
+                    property real now: Date.now()
+                    readonly property int elapsedSeconds: busyLoader.busy && busyLoader.busy.startedAt
+                        ? Math.max(0, Math.floor((now - busyLoader.busy.startedAt) / 1000)) : 0
+                    detail: Labels.busyElapsed(elapsedSeconds)
+                    Timer {
+                        interval: GitLamaLayout.busyElapsedTick
+                        repeat: true
+                        running: true
+                        onTriggered: busyOverlay.now = Date.now()
+                    }
                     MeridianButton {
                         visible: busyLoader.busy !== null && busyLoader.busy.cancellable === true
                         text: busyLoader.busy && busyLoader.busy.canceling ? L10n.t("historyMutationCanceling") : L10n.t("cancel")

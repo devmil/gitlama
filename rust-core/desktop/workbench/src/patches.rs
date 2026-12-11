@@ -4,6 +4,7 @@
 //! patch there and it is saved on this one.
 
 use crate::backend::SessionCalls;
+use crate::busy::{BusyActivity, BusyService};
 use crate::changes::{ChangesService, other_side, unique_command_paths};
 use crate::history::HistoryService;
 use crate::session::{BackendKind, SessionIdentity};
@@ -211,6 +212,7 @@ pub fn apply_message(state: NativePatchApplyExecutionState) -> (&'static str, &'
 pub struct PatchService {
     calls: Rc<dyn SessionCalls>,
     workspace: Rc<WorkspaceService>,
+    busy: Rc<BusyService>,
     history: Rc<HistoryService>,
     changes: Rc<ChangesService>,
 }
@@ -223,12 +225,14 @@ impl PatchService {
     pub fn new(
         calls: Rc<dyn SessionCalls>,
         workspace: Rc<WorkspaceService>,
+        busy: Rc<BusyService>,
         history: Rc<HistoryService>,
         changes: Rc<ChangesService>,
     ) -> Rc<Self> {
         Rc::new(Self {
             calls,
             workspace,
+            busy,
             history,
             changes,
         })
@@ -460,8 +464,21 @@ impl PatchService {
         identity: SessionIdentity,
         token: u64,
     ) -> Result<NativePatchApplyExecutionResult, PatchFailure> {
-        self.calls
-            .repository_session_patch_apply_execute(identity.native_id, identity.generation, token)
+        // The patch rewrites files in the working tree: the tab is held.
+        let tab = self
+            .active(identity)
+            .then(|| self.workspace.active_tab_id())
+            .flatten();
+        self.busy
+            .hold(
+                tab,
+                BusyActivity::PatchApply,
+                self.calls.repository_session_patch_apply_execute(
+                    identity.native_id,
+                    identity.generation,
+                    token,
+                ),
+            )
             .await
             .map_err(|_| PatchFailure)
     }

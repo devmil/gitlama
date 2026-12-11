@@ -16,7 +16,7 @@ mod workflows_state {
     pub struct WorkflowsState {
         pub commands: Option<Commands>,
         /// The active tab's blocking operation for the busy overlay:
-        /// {key, args, cancellable, canceling}, or null.
+        /// {key, args, cancellable, canceling, startedAt}, or null.
         pub(crate) busy: Value,
         /// The active tab's latest workflow, blocking or not, for the Compass:
         /// {key, args}, or null.

@@ -243,6 +243,7 @@ impl Services {
         let transfers = crate::transfers::TransferService::new(
             Rc::clone(&calls),
             Rc::clone(&workspace),
+            Rc::clone(&busy),
             Rc::clone(&prompts),
             Rc::clone(&notices),
             sync,
@@ -303,6 +304,7 @@ impl Services {
         let conflicts = crate::conflicts::ConflictService::new(
             Rc::clone(&calls),
             Rc::clone(&workspace),
+            Rc::clone(&busy),
             Rc::clone(&changes),
             Rc::clone(&prompts),
             Rc::clone(&notices),
@@ -327,6 +329,7 @@ impl Services {
         let patches = crate::patches::PatchService::new(
             Rc::clone(&calls),
             Rc::clone(&workspace),
+            Rc::clone(&busy),
             Rc::clone(&history),
             Rc::clone(&changes),
         );
@@ -339,6 +342,7 @@ impl Services {
         let snapshots = crate::snapshots::SnapshotService::new(
             Rc::clone(&calls),
             Rc::clone(&workspace),
+            Rc::clone(&busy),
             Rc::clone(&navigator),
             Rc::clone(&prompts),
             Rc::clone(&notices),
@@ -347,6 +351,7 @@ impl Services {
         let power_tools = crate::power_tools::PowerTools::new(
             Rc::clone(&calls),
             Rc::clone(&workspace),
+            Rc::clone(&busy),
             Rc::clone(&settings),
             Rc::clone(&navigator),
             Rc::clone(&prompts),

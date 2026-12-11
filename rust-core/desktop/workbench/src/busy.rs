@@ -38,6 +38,22 @@ pub enum BusyActivity {
         name: String,
         checkout: bool,
     },
+    /// Reading what an operation will do before asking about it (its
+    /// preview or plan): the operation's kind (merge, rebase, ...).
+    Preparing(&'static str),
+    /// Pulling `remote` into the current branch.
+    Pull {
+        remote: String,
+    },
+    /// Continuing, skipping or aborting a paused merge, rebase, cherry-pick
+    /// or revert: "continue", "skip" or "abort".
+    Sequencer(&'static str),
+    /// Applying a patch file to the working tree.
+    PatchApply,
+    /// Moving a bisect on: Git checks out the next commit to test.
+    Bisect,
+    /// Putting the working tree back to a named snapshot.
+    SnapshotRestore,
 }
 
 impl BusyActivity {
@@ -105,6 +121,30 @@ impl BusyActivity {
                 "checkoutBranch" => ("refBusyCheckout", json!({"name": name})),
                 _ => ("refBusyUpdate", Value::Null),
             },
+            Self::Preparing(kind) => (
+                match *kind {
+                    "merge" => "busyPreparingMerge",
+                    "cherryPick" => "busyPreparingCherryPick",
+                    "revert" => "busyPreparingRevert",
+                    "rebase" => "busyPreparingRebase",
+                    "restack" => "busyPreparingRestack",
+                    "pull" => "busyPreparingPull",
+                    _ => "busyPreparing",
+                },
+                Value::Null,
+            ),
+            Self::Pull { remote } => ("pullBusy", json!({"remote": remote})),
+            Self::Sequencer(action) => (
+                match *action {
+                    "abort" => "sequencerBusyAbort",
+                    "skip" => "sequencerBusySkip",
+                    _ => "sequencerBusyContinue",
+                },
+                Value::Null,
+            ),
+            Self::PatchApply => ("patchApplyBusy", Value::Null),
+            Self::Bisect => ("bisectBusy", Value::Null),
+            Self::SnapshotRestore => ("snapshotRestoreBusy", Value::Null),
         }
     }
 }
@@ -112,9 +152,19 @@ impl BusyActivity {
 pub struct BusyOperation {
     id: u64,
     pub activity: BusyActivity,
+    /// When it began (Unix milliseconds), so the overlay can say how long it runs.
+    pub started_at_unix_ms: u64,
     pub blocking: bool,
     pub cancel: Option<Rc<dyn Fn()>>,
     pub canceling: Cell<bool>,
+}
+
+fn unix_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
 }
 
 pub struct BusyService {
@@ -175,6 +225,18 @@ impl BusyService {
         }
     }
 
+    /// Runs `operation` while `tab` is held with `activity`: the blocking
+    /// form every workflow uses for work that changes or must read the
+    /// repository undisturbed (the overlay names it, other commands wait).
+    pub async fn hold<T>(
+        &self,
+        tab: Option<u64>,
+        activity: BusyActivity,
+        operation: impl Future<Output = T>,
+    ) -> T {
+        self.run(tab, activity, true, None, operation).await
+    }
+
     /// Runs `operation` while `tab` is busy with `activity`.
     pub async fn run<T>(
         &self,
@@ -196,6 +258,7 @@ impl BusyService {
             .push(Rc::new(BusyOperation {
                 id,
                 activity,
+                started_at_unix_ms: unix_millis(),
                 blocking,
                 cancel,
                 canceling: Cell::new(false),
@@ -272,5 +335,74 @@ mod tests {
             "refBusyCheckout"
         );
         assert_eq!(activity("deleteTag", false).label().0, "refBusyUpdate");
+    }
+
+    #[test]
+    fn holding_a_tab_blocks_it_names_the_work_and_says_when_it_began() {
+        let busy = BusyService::new(Notifier::new());
+        let before = unix_millis();
+        let mut hold = pin!(busy.hold(
+            Some(3),
+            BusyActivity::Preparing("merge"),
+            std::future::pending::<()>(),
+        ));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(matches!(hold.as_mut().poll(&mut context), Poll::Pending));
+        let blocking = busy.blocking_of(Some(3)).expect("the held tab");
+        assert_eq!(blocking.activity.label().0, "busyPreparingMerge");
+        assert!(blocking.cancel.is_none());
+        assert!(blocking.started_at_unix_ms >= before);
+        assert!(busy.is_blocked(Some(3)));
+        assert!(!busy.is_blocked(Some(4)));
+    }
+
+    #[test]
+    fn a_finished_hold_releases_the_tab() {
+        let busy = BusyService::new(Notifier::new());
+        let mut hold = pin!(busy.hold(Some(3), BusyActivity::PatchApply, async { 7 }));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(matches!(hold.as_mut().poll(&mut context), Poll::Ready(7)));
+        assert!(!busy.is_busy(Some(3)));
+    }
+
+    #[test]
+    fn every_blocking_activity_has_its_own_words() {
+        let activities = [
+            (BusyActivity::Preparing("merge"), "busyPreparingMerge"),
+            (
+                BusyActivity::Preparing("cherryPick"),
+                "busyPreparingCherryPick",
+            ),
+            (BusyActivity::Preparing("revert"), "busyPreparingRevert"),
+            (BusyActivity::Preparing("rebase"), "busyPreparingRebase"),
+            (BusyActivity::Preparing("restack"), "busyPreparingRestack"),
+            (BusyActivity::Preparing("pull"), "busyPreparingPull"),
+            (BusyActivity::Preparing("stash"), "busyPreparing"),
+            (
+                BusyActivity::Pull {
+                    remote: "origin".to_owned(),
+                },
+                "pullBusy",
+            ),
+            (BusyActivity::Sequencer("continue"), "sequencerBusyContinue"),
+            (BusyActivity::Sequencer("skip"), "sequencerBusySkip"),
+            (BusyActivity::Sequencer("abort"), "sequencerBusyAbort"),
+            (BusyActivity::PatchApply, "patchApplyBusy"),
+            (BusyActivity::Bisect, "bisectBusy"),
+            (BusyActivity::SnapshotRestore, "snapshotRestoreBusy"),
+        ];
+        let english = include_str!("../../../../l10n/app_en.arb");
+        let german = include_str!("../../../../l10n/app_de.arb");
+        for (activity, key) in activities {
+            assert_eq!(activity.label().0, key);
+            let entry = format!("\"{key}\":");
+            assert!(english.contains(&entry), "{key} in English");
+            assert!(german.contains(&entry), "{key} in German");
+        }
+        let (_, args) = BusyActivity::Pull {
+            remote: "origin".to_owned(),
+        }
+        .label();
+        assert_eq!(args["remote"], "origin");
     }
 }

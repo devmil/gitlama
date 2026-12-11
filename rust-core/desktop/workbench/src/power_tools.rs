@@ -3,6 +3,7 @@
 //! step is confirmed with its Git command first.
 
 use crate::backend::SessionCalls;
+use crate::busy::{BusyActivity, BusyService};
 use crate::navigator::Navigator;
 use crate::notices::Notices;
 use crate::notify::{Notifier, Topics};
@@ -41,6 +42,7 @@ pub struct Panel {
 pub struct PowerTools {
     calls: Rc<dyn SessionCalls>,
     workspace: Rc<WorkspaceService>,
+    busy: Rc<BusyService>,
     settings: Rc<SettingsService>,
     navigator: Rc<Navigator>,
     prompts: Rc<Prompts>,
@@ -191,6 +193,7 @@ impl PowerTools {
     pub fn new(
         calls: Rc<dyn SessionCalls>,
         workspace: Rc<WorkspaceService>,
+        busy: Rc<BusyService>,
         settings: Rc<SettingsService>,
         navigator: Rc<Navigator>,
         prompts: Rc<Prompts>,
@@ -200,6 +203,7 @@ impl PowerTools {
         Rc::new(Self {
             calls,
             workspace,
+            busy,
             settings,
             navigator,
             prompts,
@@ -522,9 +526,15 @@ impl PowerTools {
                 .await;
             return self.update(|panel| panel.bisect_busy = false);
         }
+        // A bisect step checks out another commit: the tab is held.
         let result = self
-            .calls
-            .repository_session_bisect_execute(session, generation, preview.token)
+            .busy
+            .hold(
+                self.workspace.active_tab_id(),
+                BusyActivity::Bisect,
+                self.calls
+                    .repository_session_bisect_execute(session, generation, preview.token),
+            )
             .await;
         if let Some(session) = self.workspace.current() {
             let _ = self.workspace.refresh_if_open(session.identity).await;
