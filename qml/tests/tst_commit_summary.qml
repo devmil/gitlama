@@ -1,9 +1,10 @@
 import QtQuick
 import QtTest
+import Meridian
 import GitLama
 
 // The commit summary's disclosure reveals the author details and the message
-// body at the card's width.
+// body at the card's width; the subject, hash and details can be selected.
 TestCase {
     id: summaryCase
     name: "CommitSummary"
@@ -51,5 +52,47 @@ TestCase {
         tryVerify(() => body.mapToItem(card, 0, 0).y + body.height <= card.height, 2000,
                   "body inside card at height " + card.height)
         verify(body.visible)
+    }
+
+    function byName(item, name) {
+        if (item.objectName === name)
+            return item
+        for (let i = 0; i < item.children.length; ++i) {
+            const found = byName(item.children[i], name)
+            if (found)
+                return found
+        }
+        return null
+    }
+
+    function test_details_can_be_selected() {
+        card.expanded = false
+        const subject = byName(card, "commit-summary-subject")
+        verify(subject !== null)
+        verify(subject.selectByMouse, "the subject selects with the mouse")
+        subject.selectAll()
+        compare(subject.selectedText, "Subject")
+        compare(subject.font.pixelSize, Theme.type.heading.pixelSize, "the subject keeps the heading type")
+
+        const hash = byName(card, "commit-summary-hash")
+        hash.selectAll()
+        compare(hash.selectedText, "e18c7891b2")
+
+        // Dragging across the subject selects instead of disclosing.
+        mouseDrag(subject, 1, subject.height / 2, subject.contentWidth, 0)
+        verify(subject.selectedText.length > 0, "drag selects: " + subject.selectedText)
+        verify(!card.expanded)
+
+        const disclosure = byName(card, "commit-summary-disclosure")
+        mouseClick(disclosure)
+        verify(card.expanded, "the chevron discloses the details")
+        const properties = byName(card, "commit-summary-properties")
+        const values = properties.properties.map(entry => entry.value)
+        verify(values.indexOf(card.summary.commit) >= 0, "the full hash is listed")
+        verify(values.indexOf(card.summary.parents[0]) >= 0, "the parent is listed")
+        verify(values.indexOf(card.authorDate) >= 0, "the author date is listed")
+        verify(byName(card, "commit-summary-body").selectByMouse)
+        mouseClick(disclosure)
+        verify(!card.expanded)
     }
 }

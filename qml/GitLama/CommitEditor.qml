@@ -3,9 +3,11 @@ import QtQuick
 import Meridian
 
 // The commit editor: subject
-// with its length counter, description, Amend, the staged count and the
-// options menu, then Commit & Push and Commit. A failed commit shows why,
-// with retries without hooks or unsigned. The draft is kept per worktree.
+// with its length counter and recent messages, description, Amend, the
+// staged count and the options menu, then Commit & Push and Commit. A failed
+// commit shows why, with retries without hooks or unsigned. The draft is
+// kept per worktree. Up in an empty subject steps through recent messages
+// (CommitMessageHistory).
 Rectangle {
     id: editor
 
@@ -38,6 +40,16 @@ Rectangle {
     }
     readonly property bool canCommit: !busy && !empty && commitReason.length === 0
     readonly property var failure: commitState.failure ?? null
+    readonly property string headObjectId: active && active.headObjectId ? active.headObjectId : ""
+    /// The recent messages, once loaded for the current HEAD.
+    readonly property var recentMessages: commitState.toolsFailed !== true
+        && (commitState.toolsHead ?? "") === headObjectId ? (commitState.recent ?? []) : []
+    // Recent messages follow HEAD (the commit service keeps them per HEAD).
+    onHeadObjectIdChanged: Qt.callLater(loadRecent)
+    function loadRecent() {
+        if (Store.commit)
+            Store.commit.loadTools()
+    }
 
     signal command(string id, var options)
 
@@ -51,6 +63,7 @@ Rectangle {
         target: Store.commit
         function onDraftChanged() { editor.loadDraft() }
         function onCommitted(push) {
+            history.edited()
             subjectField.text = ""
             descriptionField.text = ""
             editor.coauthors = ""
@@ -63,6 +76,7 @@ Rectangle {
     }
     function loadDraft() {
         const draft = Store.commit ? Store.commit.draft : null
+        history.edited()
         _loading = true
         subjectField.text = draft ? (draft.subject ?? "") : ""
         descriptionField.text = draft ? (draft.description ?? "") : ""
@@ -74,6 +88,7 @@ Rectangle {
     property alias subject: subjectField
     Component.onCompleted: {
         loadDraft()
+        loadRecent()
         Store.commitEditor = editor
         const pending = Store.pendingCommitAction
         Store.pendingCommitAction = ""
@@ -99,8 +114,39 @@ Rectangle {
         onTriggered: Store.commit.updateDraft(subjectField.text, descriptionField.text)
     }
     function draftEdited() {
+        if (!_showingHistory)
+            history.edited()
         if (!_loading)
             draftTimer.restart()
+    }
+
+    // Recent messages: Up/Down/Escape in the subject and the history menu.
+    property bool _showingHistory: false
+    CommitMessageHistory {
+        id: history
+        messages: editor.recentMessages
+        onShow: (subject, description) => {
+            editor._showingHistory = true
+            subjectField.text = subject
+            descriptionField.text = description
+            editor._showingHistory = false
+            subjectField.cursorPosition = subjectField.length
+        }
+    }
+    function historyKey(event) {
+        if (busy || (event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier)
+            return false
+        if (event.key === Qt.Key_Up)
+            return history.older(subjectField.text, descriptionField.text)
+        if (event.key === Qt.Key_Down)
+            return history.newer()
+        if (event.key === Qt.Key_Escape)
+            return history.restore()
+        return false
+    }
+    function showRecentMenu() {
+        recentMenu.items = history.entries.map((message, index) => ({ title: message.subject, value: index }))
+        recentMenu.show(recentButton, 0, recentButton.height)
     }
 
     function submit(push, retry) {
@@ -221,8 +267,9 @@ Rectangle {
                 spellChecker: Store.spellCheck
                 onTextChanged: editor.draftEdited()
                 onAccepted: descriptionField.forceActiveFocus()
-                // `#` lists the bound repository's issues and pull requests.
-                keyFilter: event => subjectReferences.handleKey(event)
+                // `#` lists the bound repository's issues and pull requests;
+                // otherwise Up and Down step through recent messages.
+                keyFilter: event => subjectReferences.handleKey(event) || editor.historyKey(event)
                 trailingContent: [
                     MeridianText {
                         objectName: "commit-subject-counter"
@@ -234,6 +281,17 @@ Rectangle {
                         color: length > GitLamaLayout.subjectLimit ? Theme.colors.danger
                             : length > GitLamaLayout.subjectGuide ? Theme.colors.warning : Theme.colors.inkMuted
                         Behavior on color { ColorAnimation { duration: Motion.select } }
+                    },
+                    MeridianIconButton {
+                        id: recentButton
+                        objectName: "commit-recent-messages"
+                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                        controlSize: MeridianButton.Small
+                        iconName: "history"
+                        text: L10n.t("commitRecentMessages")
+                        tooltip: L10n.t("commitRecentMessagesTooltip")
+                        enabled: !editor.busy && history.entries.length > 0
+                        onClicked: editor.showRecentMenu()
                     },
                     MeridianIcon {
                         visible: editor.subjectError.length > 0
@@ -421,6 +479,13 @@ Rectangle {
     CommitOptionsDialog {
         id: optionsDialog
         commitEditor: editor
+    }
+    CommandMenu {
+        id: recentMenu
+        onSelected: value => {
+            history.choose(value, subjectField.text, descriptionField.text)
+            subjectField.forceActiveFocus()
+        }
     }
 
     // Ctrl/Cmd+Enter commits from either field.
