@@ -6,12 +6,17 @@ import QtQuick
 // once, but shows only after `motion-spinner-delay`, fading in over
 // `motion-quick`, so fast work never flashes it (MM-68). A `scrim` at the
 // busy-scrim share keeps the page readable; a raised card centres a
-// spinner, the `message` and one `action` (usually Cancel).
+// spinner, the `message` (wrapping up to three lines within
+// `busyOverlayMaxWidth`), an optional muted `detail` line and one `action`
+// (usually Cancel).
 FocusScope {
     id: root
 
     /// What is happening ("Verifying…"), announced when it appears.
     property string message
+    /// A quieter second line under the message: the operation's subject or
+    /// how long it has run ("Running for 12 seconds").
+    property string detail
     /// The one thing the user can still do, such as cancelling.
     default property alias action: actionSlot.data
 
@@ -51,13 +56,18 @@ FocusScope {
             id: card
             anchors.centerIn: parent
             readonly property real actionGap: root.hasAction ? Theme.space.s4 : 0
-            width: Math.min(row.implicitWidth + actionGap + actionSlot.width + leftPad + rightPad, parent.width - 2 * Theme.space.s5)
+            readonly property real leftPad: Theme.space.s6
+            readonly property real rightPad: root.hasAction ? Theme.space.s4 : Theme.space.s6
+            readonly property real vPad: Theme.space.s5
+            // The text column's room: the card's widest less padding,
+            // spinner and action; a longer message wraps.
+            readonly property real widest: Math.min(Metrics.busyOverlayMaxWidth, parent.width - 2 * Theme.space.s5)
+            readonly property real textRoom: Math.max(0, widest - leftPad - rightPad - Theme.size.icon - Theme.space.s4
+                                                         - actionGap - actionSlot.width)
+            width: Math.min(row.implicitWidth + actionGap + actionSlot.width + leftPad + rightPad, widest)
             height: Math.max(row.implicitHeight, actionSlot.height) + 2 * vPad
             radius: Theme.radius.xl
             color: Theme.colors.raised
-            readonly property real leftPad: Theme.space.s6
-            readonly property real rightPad: root.hasAction ? Theme.space.s3 : Theme.space.s6
-            readonly property real vPad: root.hasAction ? Theme.space.s3 : Theme.space.s5
             Row {
                 id: row
                 x: card.leftPad
@@ -69,13 +79,32 @@ FocusScope {
                     color: Theme.colors.accent
                     immediate: true
                 }
-                MeridianText {
-                    visible: root.message.length > 0
+                Column {
+                    id: texts
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, card.parent.width - 2 * Theme.space.s5 - card.leftPad - card.rightPad
-                                    - Theme.size.icon - Theme.space.s4 - card.actionGap - actionSlot.width)
-                    role: MeridianText.BodyStrong
-                    text: root.message
+                    spacing: Theme.space.s1
+                    width: Math.min(Math.max(messageText.implicitWidth, detailText.implicitWidth), card.textRoom)
+                    MeridianText {
+                        id: messageText
+                        objectName: "busyOverlayMessage"
+                        visible: root.message.length > 0
+                        width: parent.width
+                        role: MeridianText.BodyStrong
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        text: root.message
+                    }
+                    MeridianText {
+                        id: detailText
+                        objectName: "busyOverlayDetail"
+                        visible: root.detail.length > 0
+                        width: parent.width
+                        role: MeridianText.Caption
+                        color: Theme.colors.inkMuted
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        text: root.detail
+                    }
                 }
             }
             // Beside the row, not in it: a hidden action leaves no gap.

@@ -7,6 +7,8 @@ import QtQuick
 // `transformOrigin` (the corner nearest the control that opened it) with
 // the overlay entrance and leaves with the overlay exit (MM-40); set
 // `shown` to false and wait for `hidden` before removing it. Escape closes.
+// The card takes every press, hover and wheel event its content leaves, so
+// nothing reaches the page beneath it.
 FocusScope {
     id: panel
 
@@ -88,6 +90,17 @@ FocusScope {
         radius: Theme.radius.xl
         color: Theme.colors.raised
         clip: true
+
+        // The panel floats over the page: a press, hover or wheel on its
+        // card (padding, a label, a disabled control) never reaches what lies
+        // beneath. Its own controls sit above and take input first.
+        MouseArea {
+            objectName: "panelInputGuard"
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onWheel: wheel => wheel.accepted = true
+        }
 
         Item {
             id: header

@@ -2626,5 +2626,84 @@
   "cloneProgressHide": "Ausblenden",
   "transferAllRemotes": "Alle Remotes",
   "historyCheckoutBranchChoiceTitle": "Branch oder Commit auschecken",
-  "historyCheckoutBranchChoiceIntro": "Wähle einen Branch auf {hash} zum Auschecken oder checke den Commit direkt aus (losgelöster HEAD)."
+  "historyCheckoutBranchChoiceIntro": "Wähle einen Branch auf {hash} zum Auschecken oder checke den Commit direkt aus (losgelöster HEAD).",
+  "busyPreparing": "Wird vorbereitet…",
+  "@busyPreparing": {
+    "description": "Shown over the repository while GitLama reads what an operation will do."
+  },
+  "busyPreparingMerge": "Merge wird vorbereitet…",
+  "@busyPreparingMerge": {
+    "description": "Shown over the repository while a merge preview is read."
+  },
+  "busyPreparingCherryPick": "Cherry-Pick wird vorbereitet…",
+  "@busyPreparingCherryPick": {
+    "description": "Shown over the repository while a cherry-pick preview is read."
+  },
+  "busyPreparingRevert": "Revert wird vorbereitet…",
+  "@busyPreparingRevert": {
+    "description": "Shown over the repository while a revert preview is read."
+  },
+  "busyPreparingRebase": "Rebase wird vorbereitet…",
+  "@busyPreparingRebase": {
+    "description": "Shown over the repository while a rebase plan or preview is read."
+  },
+  "busyPreparingRestack": "Restack wird vorbereitet…",
+  "@busyPreparingRestack": {
+    "description": "Shown over the repository while a restack plan is read."
+  },
+  "busyPreparingPull": "Pull wird vorbereitet…",
+  "@busyPreparingPull": {
+    "description": "Shown over the repository while a pull preview is read."
+  },
+  "pullBusy": "Pull von {remote} läuft…",
+  "@pullBusy": {
+    "description": "Shown over the repository while a pull runs.",
+    "placeholders": {
+      "remote": {
+        "type": "String"
+      }
+    }
+  },
+  "sequencerBusyContinue": "Git-Operation wird fortgesetzt…",
+  "@sequencerBusyContinue": {
+    "description": "Shown over the repository while a paused merge, rebase, cherry-pick or revert continues."
+  },
+  "sequencerBusySkip": "Commit wird übersprungen…",
+  "@sequencerBusySkip": {
+    "description": "Shown over the repository while a paused operation skips its commit."
+  },
+  "sequencerBusyAbort": "Git-Operation wird abgebrochen…",
+  "@sequencerBusyAbort": {
+    "description": "Shown over the repository while a paused operation is aborted."
+  },
+  "patchApplyBusy": "Patch wird angewendet…",
+  "@patchApplyBusy": {
+    "description": "Shown over the repository while a patch is applied."
+  },
+  "bisectBusy": "Bisect-Schritt läuft…",
+  "@bisectBusy": {
+    "description": "Shown over the repository while a bisect step checks out a commit."
+  },
+  "snapshotRestoreBusy": "Snapshot wird wiederhergestellt…",
+  "@snapshotRestoreBusy": {
+    "description": "Shown over the repository while a named snapshot is restored."
+  },
+  "busyElapsedSeconds": "{count, plural, =1{Läuft seit 1 Sekunde} other{Läuft seit {count} Sekunden}}",
+  "@busyElapsedSeconds": {
+    "description": "Under the busy overlay's message: how long the operation has run, in seconds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "busyElapsedMinutes": "{count, plural, =1{Läuft seit über einer Minute} other{Läuft seit über {count} Minuten}}",
+  "@busyElapsedMinutes": {
+    "description": "Under the busy overlay's message: how long the operation has run, in whole minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

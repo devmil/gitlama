@@ -110,6 +110,16 @@ QtObject {
         }
     }
 
+    /// How long a blocking operation has run, for the busy overlay: nothing
+    /// for the first seconds (most finish), then seconds, then whole minutes.
+    function busyElapsed(seconds) {
+        if (seconds < 5)
+            return ""
+        if (seconds < 60)
+            return L10n.tn("busyElapsedSeconds", { count: seconds })
+        return L10n.tn("busyElapsedMinutes", { count: Math.floor(seconds / 60) })
+    }
+
     /// A running operation's phase and completion; "" while Git reported neither. Git names
     /// its phases in English whatever the locale.
     function operationProgress(progress) {

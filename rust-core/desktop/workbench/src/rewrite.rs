@@ -144,12 +144,21 @@ impl RewriteService {
 
     async fn stash_preview(
         &self,
+        tab: u64,
         identity: SessionIdentity,
         request: NativeStashRequest,
     ) -> Result<NativeStashPreview, Value> {
         match self
-            .calls
-            .repository_session_stash_preview(identity.native_id, identity.generation, request)
+            .busy
+            .hold(
+                Some(tab),
+                BusyActivity::Preparing("stash"),
+                self.calls.repository_session_stash_preview(
+                    identity.native_id,
+                    identity.generation,
+                    request,
+                ),
+            )
             .await
         {
             Ok(result) => match (result.preview, result.failure) {
@@ -308,7 +317,7 @@ impl RewriteService {
                 .filter(|branch| !branch.is_empty())
                 .map(str::to_owned),
         };
-        let preview = match self.stash_preview(identity, request).await {
+        let preview = match self.stash_preview(tab, identity, request).await {
             Ok(preview) => preview,
             Err(refusal) => return self.report_refused(refusal),
         };
@@ -373,11 +382,15 @@ impl RewriteService {
             checkout: false,
         };
         let checkout = match self
-            .calls
-            .repository_session_ref_mutation_preview(
-                identity.native_id,
-                identity.generation,
-                request,
+            .busy
+            .hold(
+                Some(tab),
+                BusyActivity::Preparing("checkout"),
+                self.calls.repository_session_ref_mutation_preview(
+                    identity.native_id,
+                    identity.generation,
+                    request,
+                ),
             )
             .await
         {
@@ -406,6 +419,7 @@ impl RewriteService {
         let (stash, reapply) = if dirty {
             let stash = self
                 .stash_preview(
+                    tab,
                     identity,
                     stash_request(NativeStashKind::StashCheckoutCommit),
                 )
@@ -413,6 +427,7 @@ impl RewriteService {
                 .ok();
             let reapply = self
                 .stash_preview(
+                    tab,
                     identity,
                     stash_request(NativeStashKind::AutoStashCheckoutCommit),
                 )

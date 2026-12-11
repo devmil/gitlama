@@ -2,6 +2,7 @@
 //! list, restore after a preview, branch from, delete.
 
 use crate::backend::SessionCalls;
+use crate::busy::{BusyActivity, BusyService};
 use crate::navigator::Navigator;
 use crate::notices::Notices;
 use crate::notify::{Notifier, Topics};
@@ -49,6 +50,7 @@ pub struct Panel {
 pub struct SnapshotService {
     calls: Rc<dyn SessionCalls>,
     workspace: Rc<WorkspaceService>,
+    busy: Rc<BusyService>,
     navigator: Rc<Navigator>,
     prompts: Rc<Prompts>,
     notices: Rc<Notices>,
@@ -64,6 +66,7 @@ impl SnapshotService {
     pub fn new(
         calls: Rc<dyn SessionCalls>,
         workspace: Rc<WorkspaceService>,
+        busy: Rc<BusyService>,
         navigator: Rc<Navigator>,
         prompts: Rc<Prompts>,
         notices: Rc<Notices>,
@@ -72,6 +75,7 @@ impl SnapshotService {
         Rc::new(Self {
             calls,
             workspace,
+            busy,
             navigator,
             prompts,
             notices,
@@ -262,9 +266,19 @@ impl SnapshotService {
             return;
         }
         self.update(|panel| panel.busy = true);
+        // Restoring rewrites the working tree: the tab is held.
         let result = self
-            .calls
-            .repository_session_named_snapshot_restore_execute(session, generation, preview.token)
+            .busy
+            .hold(
+                self.workspace.active_tab_id(),
+                BusyActivity::SnapshotRestore,
+                self.calls
+                    .repository_session_named_snapshot_restore_execute(
+                        session,
+                        generation,
+                        preview.token,
+                    ),
+            )
             .await
             .map_err(|_| ());
         self.update(|panel| {

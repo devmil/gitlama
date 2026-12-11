@@ -302,12 +302,16 @@ impl Rebases {
             return;
         }
         let plan = match self
-            .calls
-            .repository_session_rebase_plan(
-                identity.native_id,
-                identity.generation,
-                onto.to_owned(),
-                Some(name.as_bytes().to_vec()),
+            .busy
+            .hold(
+                Some(tab),
+                BusyActivity::Preparing("rebase"),
+                self.calls.repository_session_rebase_plan(
+                    identity.native_id,
+                    identity.generation,
+                    onto.to_owned(),
+                    Some(name.as_bytes().to_vec()),
+                ),
             )
             .await
         {
@@ -354,16 +358,20 @@ impl Rebases {
         }
         let instructions = edited_instructions(&plan.instructions, &edit["instructions"]);
         let preview = match self
-            .calls
-            .repository_session_rebase_preview(
-                identity.native_id,
-                identity.generation,
-                plan_token,
-                instructions,
-                edit["acknowledgePublishedHistory"]
-                    .as_bool()
-                    .unwrap_or(false),
-                edit["applyAutosquash"].as_bool().unwrap_or(false),
+            .busy
+            .hold(
+                Some(tab),
+                BusyActivity::Preparing("rebase"),
+                self.calls.repository_session_rebase_preview(
+                    identity.native_id,
+                    identity.generation,
+                    plan_token,
+                    instructions,
+                    edit["acknowledgePublishedHistory"]
+                        .as_bool()
+                        .unwrap_or(false),
+                    edit["applyAutosquash"].as_bool().unwrap_or(false),
+                ),
             )
             .await
         {
@@ -466,11 +474,15 @@ impl Rebases {
             return;
         }
         let plan = match self
-            .calls
-            .repository_session_restack_plan(
-                identity.native_id,
-                identity.generation,
-                root.as_bytes().to_vec(),
+            .busy
+            .hold(
+                Some(tab),
+                BusyActivity::Preparing("restack"),
+                self.calls.repository_session_restack_plan(
+                    identity.native_id,
+                    identity.generation,
+                    root.as_bytes().to_vec(),
+                ),
             )
             .await
         {
