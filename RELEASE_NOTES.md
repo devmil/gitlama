@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- Improved the German translation across GitLama for consistent terminology, consistent informal address ("du"), and more natural phrasing in diffs, conflicts, history, staging, and diagnostics.
+
 ## [1.0.0-beta.8] - 2026-12-14
 
 - A repository with a second worktree no longer refreshes over and over while it is open, which filled the Logbook with "Refresh repository" entries. Hosts receive a new GitLama helper.
