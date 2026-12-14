@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+- Improved German UI translations in `l10n/app_de.arb` and regenerated `qml/GitLama/L10n.qml`: unified informal "du" form across all error/staging messages, aligned terminology with `docs/design-system/GLOSSARY.md` (`Worktree`, `Tastenkürzel`, `Repositorys`, `vormerken`/`vorgemerkt`, `Unified`, `Basis`), replaced literal translations (such as `Käfer`, `Hauptelternteil`, `Gemeinsamer Vorfahr`, `Inerte Klartextausgabe`, `Geänderte Mengen ignorieren`, `cherry-gepickt`), and standardized German ellipsis spacing. The remote helper keeps its version.
+
 ## [1.0.0-beta.8] - 2026-12-14
 
 - Stop the endless refresh of a repository with linked worktrees. With Git's built-in file system monitor on (`core.fsmonitor`, which status acceleration enables on macOS and Windows), every status scan creates and deletes a sync cookie in the worktree's Git directory. A linked worktree's lies below `.git/worktrees`, which every worktree of the repository watches, so each scan of the linked worktree refreshed it and the main worktree again, and the Logbook filled with "Refresh repository" entries. devmil-git's watcher (`watch::platform`) now drops the monitor's cookies and socket below Git metadata in both native and polling watching. This raises the remote helper to version 34, so hosts receive a new helper.
