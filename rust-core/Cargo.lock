@@ -353,7 +353,7 @@ dependencies = [
 [[package]]
 name = "devmil-git"
 version = "0.1.0"
-source = "git+https://github.com/devmil/devmil-rust-git?rev=a42ec3bd202169b8e21feaedc912ac7a7b2c65e8#a42ec3bd202169b8e21feaedc912ac7a7b2c65e8"
+source = "git+https://github.com/devmil/devmil-rust-git?rev=15204fe67e4deaafef11e5658b985a0e7529e8b6#15204fe67e4deaafef11e5658b985a0e7529e8b6"
 dependencies = [
  "cap-fs-ext",
  "cap-std",

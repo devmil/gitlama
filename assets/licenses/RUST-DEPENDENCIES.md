@@ -7284,7 +7284,7 @@ DEALINGS IN THE SOFTWARE.
 ## devmil-git 0.1.0
 
 Declared license: `MIT`  
-Source: `git+https://github.com/devmil/devmil-rust-git?rev=a42ec3bd202169b8e21feaedc912ac7a7b2c65e8#a42ec3bd202169b8e21feaedc912ac7a7b2c65e8`
+Source: `git+https://github.com/devmil/devmil-rust-git?rev=15204fe67e4deaafef11e5658b985a0e7529e8b6#15204fe67e4deaafef11e5658b985a0e7529e8b6`
 
 ### LICENSE
 
