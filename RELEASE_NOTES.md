@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- A repository with a second worktree no longer refreshes over and over while it is open, which filled the Logbook with "Refresh repository" entries. Hosts receive a new GitLama helper.
+
 ## [1.0.0-beta.7] - 2026-12-11
 
 - Reuse an earlier commit message: press Up in an empty commit subject to step through recent messages, or pick one from the new history button in the subject field. Down or Escape brings back what you had typed.

@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+- Stop the endless refresh of a repository with linked worktrees. With Git's built-in file system monitor on (`core.fsmonitor`, which status acceleration enables on macOS and Windows), every status scan creates and deletes a sync cookie in the worktree's Git directory. A linked worktree's lies below `.git/worktrees`, which every worktree of the repository watches, so each scan of the linked worktree refreshed it and the main worktree again, and the Logbook filled with "Refresh repository" entries. devmil-git's watcher (`watch::platform`) now drops the monitor's cookies and socket below Git metadata in both native and polling watching. This raises the remote helper to version 34, so hosts receive a new helper.
+
 ## [1.0.0-beta.7] - 2026-12-11
 
 - Recall recent commit messages in the commit editor. The subject field has a Recent messages button (history icon) that lists the current HEAD's recent messages (the existing commit tools, repeats and blank subjects dropped) in a native menu; Up in an empty subject recalls the newest, Up and Down step through older and newer ones, and Down past the newest or Escape brings back the previous draft. Editing a recalled message keeps it. `CommitMessageHistory` holds the transient browsing state; the editor loads the tools for each HEAD, and `CommitState` now reports `toolsHead` so a tab never offers another worktree's messages. The options dialog keeps its Recent menu. The remote helper keeps its version.
