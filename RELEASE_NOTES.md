@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.10] - 2026-12-15
+
 - Resizing the window is smoother, especially with History and a diff open: GitLama does much less work for each new window size, so the content keeps up better with the window edge.
 
 ## [1.0.0-beta.9] - 2026-12-15
