@@ -91,9 +91,13 @@ RUN apt-get update -qq \
         qemu-user \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl $CURL_RETRY -fsSL \
-        "https://mirrors.edge.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz" \
-        -o /tmp/git.tar.xz \
+# The checksum pins the tarball; the second host only covers an outage of the first.
+RUN for host in cdn.kernel.org mirrors.edge.kernel.org; do \
+        curl $CURL_RETRY -fsSL \
+            "https://${host}/pub/software/scm/git/git-${GIT_VERSION}.tar.xz" \
+            -o /tmp/git.tar.xz && break; \
+        rm -f /tmp/git.tar.xz; \
+    done \
     && echo "${GIT_SHA256}  /tmp/git.tar.xz" | sha256sum -c - \
     && mkdir /tmp/git-source \
     && tar -xJf /tmp/git.tar.xz -C /tmp/git-source --strip-components=1 \
