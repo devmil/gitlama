@@ -223,7 +223,7 @@ def qualify(
                 "CFBundleExecutable": "GitLama",
                 "CFBundleShortVersionString": version.apple_bundle_short_version(),
                 "CFBundleVersion": str(version.build),
-                "LSMinimumSystemVersion": "13.0",
+                "LSMinimumSystemVersion": "14.4",
                 # The updater trusts only this feed and this signing key.
                 "SUFeedURL": FEED_URL,
                 "SUPublicEDKey": (ROOT / "release/northspline-release-ed25519.pub")
@@ -311,7 +311,7 @@ def qualify(
         "sha256": sha256(dmg),
         "platform": "macos",
         "architecture": "arm64",
-        "minimumOs": "13.0",
+        "minimumOs": "14.4",
         "identifier": "de.devmil.gitlama",
         "marketingVersion": version.marketing,
         "buildNumber": version.build,

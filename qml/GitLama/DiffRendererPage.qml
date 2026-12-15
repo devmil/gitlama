@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Dialogs
 import Meridian
 
 // The Diff renderer settings page: what
@@ -146,12 +145,12 @@ Column {
         }
     }
 
-    FileDialog {
+    FilePicker {
         id: programPicker
-        fileMode: FileDialog.OpenFile
-        onAccepted: {
-            const text = selectedFile.toString()
-            programField.text = text.startsWith("file://") ? decodeURIComponent(text.slice(Qt.platform.os === "windows" ? 8 : 7)) : text
-        }
+        key: "diffRendererProgram"
+        mode: "openFile"
+        onAccepted: path => programField.text = path
+        onFailed: Notifications.show(L10n.t("filePickerFailed"), true)
+        onUnavailable: Notifications.show(L10n.t("filePickerFailed"), true)
     }
 }

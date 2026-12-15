@@ -66,6 +66,8 @@ pub struct Driver {
     pub line_selection: Rc<RefCell<crate::line_selection_state::LineSelectionState>>,
     pub line_rows: Rc<RefCell<RowModel>>,
     pub spell_check: Rc<RefCell<crate::spellcheck_state::SpellCheckState>>,
+    /// The file and folder pickers (Linux: the desktop portal).
+    pub file_picker: Rc<RefCell<crate::file_picker_state::FilePickerState>>,
     /// The history reference scope last seen in the settings; a change
     /// reloads the shown history.
     pub history_other_refs: std::cell::Cell<Option<bool>>,
@@ -189,6 +191,9 @@ impl Driver {
         }
         if changed.intersects(Topics::EVENTS) {
             self.emit_events();
+        }
+        if changed.intersects(Topics::PICKERS) {
+            self.file_picker.borrow_mut().deliver();
         }
         if changed
             .intersects(Topics::WORKSPACE | Topics::SESSION | Topics::SETTINGS | Topics::OPERATIONS)

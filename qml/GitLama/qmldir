@@ -154,3 +154,4 @@ RemoteOperationsDialog 1.0 RemoteOperationsDialog.qml
 RemoteReconnect 1.0 RemoteReconnect.qml
 RemoteTabBanner 1.0 RemoteTabBanner.qml
 RemoteTabFailure 1.0 RemoteTabFailure.qml
+FilePicker 1.0 FilePicker.qml

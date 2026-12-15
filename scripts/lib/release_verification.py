@@ -19,7 +19,8 @@ from .package_contract import (
     LEGACY_TARGETS, REMOTE_HELPER_TARGETS, TARGETS, RemoteHelperTarget, Version, artifact_name,
 )
 from .release_manifest import (
-    CHANNELS, MAX_RELEASES_PER_CHANNEL, MINIMUM_SYSTEM, TRUST, UPDATE_TARGETS,
+    CHANNELS, LEGACY_MINIMUM_SYSTEM, MAX_RELEASES_PER_CHANNEL, MINIMUM_SYSTEM, TRUST,
+    UPDATE_TARGETS,
 )
 from .release_signing import SPKI_PUBLIC_PREFIX, openssl_binary
 
@@ -178,7 +179,7 @@ def _release(value: Any) -> tuple[dict[str, Any], list[VerifiedAsset]]:
                 or parsed.path.rsplit("/", 1)[-1] != quote(filename)):
             raise ValueError("release artifact URL must be unauthenticated HTTPS and end in its filename")
         minimum = _text(record.get("minimum_system"), "minimum system", 256)
-        if minimum != MINIMUM_SYSTEM[platform]:
+        if minimum != MINIMUM_SYSTEM[platform] and minimum not in LEGACY_MINIMUM_SYSTEM.get(platform, ()):
             raise ValueError("release artifact minimum system is invalid")
         update_signature = record.get("update_signature")
         if update_signature is not None:

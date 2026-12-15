@@ -33,6 +33,7 @@ pub mod entry;
 pub mod entry_store;
 pub mod extensions;
 pub mod file_actions;
+pub mod file_picker;
 pub mod history;
 pub mod history_mutations;
 pub mod history_rows;

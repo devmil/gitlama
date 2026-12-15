@@ -20,3 +20,7 @@ image = { workspace = true }
 base64 = "0.22"
 sha2 = { workspace = true }
 getrandom = { workspace = true }
+
+# File and folder pickers ask the XDG desktop portal over D-Bus.
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = { workspace = true }

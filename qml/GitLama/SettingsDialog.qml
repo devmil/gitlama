@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Dialogs
 import Meridian
 
 // The settings: appearance, Git, custom commands, diff view,
@@ -518,13 +517,16 @@ MeridianSettingsDialog {
             Accessible.role: Accessible.AlertMessage
             Accessible.name: text
         }
-        FileDialog {
+        FilePicker {
             id: saveDialog
-            fileMode: FileDialog.SaveFile
-            onVisibleChanged: if (visible) selectedFile = currentFolder + "/gitlama-diagnostics.txt"
+            key: "diagnosticsDestination"
+            mode: "saveFile"
+            suggestedName: "gitlama-diagnostics.txt"
             nameFilters: ["Text (*.txt)"]
-            onAccepted: diagnostics.status = L10n.t(Store.settings.saveDiagnostics(selectedFile.toString(), diagnostics.preview)
-                                                     ? "diagnosticsSaved" : "diagnosticsFailed")
+            onAccepted: path => diagnostics.status = L10n.t(Store.settings.saveDiagnostics(path, diagnostics.preview)
+                                                            ? "diagnosticsSaved" : "diagnosticsFailed")
+            onFailed: diagnostics.status = L10n.t("filePickerFailed")
+            onUnavailable: diagnostics.status = L10n.t("filePickerFailed")
         }
     }
 

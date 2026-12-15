@@ -20,7 +20,7 @@ void gitlama_configure_windows(void) {
             continue;
         }
         gitlama_apply_title_bar(window);
-        // macOS 13 is the minimum: the separator style replaces the toolbar's baseline.
+        // macOS 14.4 is the minimum: the separator style replaces the toolbar's baseline.
         window.toolbar = [[NSToolbar alloc] initWithIdentifier:@"GitLamaWindowToolbar"];
         window.toolbarStyle = NSWindowToolbarStyleUnified;
         window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;

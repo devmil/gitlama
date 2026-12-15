@@ -2,11 +2,11 @@
 """Installs the prebuilt Qt for Windows MSVC that GitLama builds against.
 
 Qt 6.11+ publishes each Windows architecture in its own repository folder
-(`qt6_6112/qt6_6112_msvc2022_64/`), which aqtinstall 3.3 cannot read. This
+(`qt6_6121/qt6_6121_msvc2022_64/`), which aqtinstall 3.3 cannot read. This
 reads that folder's Updates.xml, downloads the qtbase, qtdeclarative, qtsvg
 and runtime archives, checks their SHA-1 and extracts them with 7-Zip.
 
-  install-qt-windows.py --version 6.11.2 --output C:/Qt
+  install-qt-windows.py --version 6.12.1 --output C:/Qt
 
 Prints the installation prefix and, under GitHub Actions, adds its bin
 directory to PATH and sets QT_ROOT_DIR and QMAKE.

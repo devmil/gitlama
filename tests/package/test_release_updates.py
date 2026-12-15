@@ -98,6 +98,29 @@ class ReleaseUpdatesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must not carry an update signature"):
             parse_manifest(encode(misplaced))
 
+    def test_new_releases_state_macos_14_4_and_retained_macos_13_records_stay_valid(self) -> None:
+        document = self.manifest()
+        dmg = next(item for item in document["latest"]["assets"] if item["format"] == "dmg")
+        self.assertEqual(dmg["minimum_system"], "macOS 14.4 and Git 2.39")
+        for minimum, valid in (("macOS 13.0 and Git 2.39", True),
+                               ("macOS 12.0 and Git 2.39", False),
+                               ("glibc 2.35 and Git 2.39", False)):
+            changed = copy.deepcopy(document)
+            for record in (changed["latest"], changed["releases"][0]):
+                next(item for item in record["assets"] if item["format"] == "dmg")[
+                    "minimum_system"] = minimum
+            if valid:
+                parse_manifest(encode(changed))
+            else:
+                with self.assertRaisesRegex(ValueError, "minimum system is invalid"):
+                    parse_manifest(encode(changed))
+        linux = copy.deepcopy(document)
+        for record in (linux["latest"], linux["releases"][0]):
+            next(item for item in record["assets"] if item["format"] == "deb")[
+                "minimum_system"] = "macOS 13.0 and Git 2.39"
+        with self.assertRaisesRegex(ValueError, "minimum system is invalid"):
+            parse_manifest(encode(linux))
+
     def test_appcast_lists_signed_packages_and_marks_beta(self) -> None:
         feed = ET.fromstring(build_appcast(self.manifest()))
         items = feed.findall("channel/item")
@@ -105,7 +128,7 @@ class ReleaseUpdatesTest(unittest.TestCase):
         item = items[0]
         self.assertEqual(item.findtext("sparkle:version", namespaces=NAMESPACE), "7")
         self.assertEqual(item.findtext("sparkle:shortVersionString", namespaces=NAMESPACE), "1.2.3")
-        self.assertEqual(item.findtext("sparkle:minimumSystemVersion", namespaces=NAMESPACE), "13.0")
+        self.assertEqual(item.findtext("sparkle:minimumSystemVersion", namespaces=NAMESPACE), "14.4")
         self.assertIsNone(item.find("sparkle:channel", NAMESPACE))
         self.assertEqual(item.findtext("description"),
                          "<ul><li>One &lt;b&gt;note&lt;/b&gt; &amp; more</li></ul>")

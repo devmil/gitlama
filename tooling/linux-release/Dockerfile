@@ -1,6 +1,6 @@
 FROM ubuntu:22.04
 
-ARG QT_VERSION=6.11.2
+ARG QT_VERSION=6.12.1
 ARG AQTINSTALL_VERSION=3.3.0
 ARG RUST_VERSION=1.97.1
 # Keep the versioned download and checksum paired; continuous replaces its asset.

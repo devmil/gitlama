@@ -22,9 +22,14 @@ from .package_contract import (
 CHANNELS = frozenset({"stable", "beta"})
 MAX_RELEASES_PER_CHANNEL = 5
 MINIMUM_SYSTEM = {
-    "macos": "macOS 13.0 and Git 2.39",
+    "macos": "macOS 14.4 and Git 2.39",
     "linux": "glibc 2.35 and Git 2.39",
     "windows": "Windows 10 version 1809 and Git 2.39",
+}
+# Minimum systems that earlier signed releases recorded. They stay valid in the
+# retained history; new releases always state MINIMUM_SYSTEM.
+LEGACY_MINIMUM_SYSTEM = {
+    "macos": frozenset({"macOS 13.0 and Git 2.39"}),
 }
 TRUST = {
     "checksum": "sha256",

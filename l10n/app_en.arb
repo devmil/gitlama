@@ -9580,6 +9580,10 @@
   "@folderPickerUnavailable": {
     "description": "Shown when neither the platform's folder picker nor Qt's own could open."
   },
+  "filePickerFailed": "The file chooser could not finish. Try again.",
+  "@filePickerFailed": {
+    "description": "Shown when the desktop's file or folder chooser ended without an answer, or no chooser could open."
+  },
   "renamedFromHint": "from {path}",
   "@renamedFromHint": {
     "description": "Where a renamed or moved file came from, after its name in a file list: the old folder and/or name.",
