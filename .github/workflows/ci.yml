@@ -151,12 +151,14 @@ jobs:
           rustup toolchain install $env:RUST_VERSION --profile minimal --component rustfmt,clippy --target ${{ matrix.target }}
           if ($LASTEXITCODE -ne 0) { throw "Rust toolchain setup failed with exit code $LASTEXITCODE" }
       # Rust builds reuse the previous run's output instead of compiling every
-      # crate again; tests and packaging share rust-core/target.
+      # crate again; tests and packaging share rust-core/target. The key names
+      # the Qt version because qtbridge's build script does not rerun when Qt
+      # changes, so a cached native build would keep the old Qt headers.
       - name: Restore Rust build cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-core -> target
-          key: ${{ matrix.platform }}-desktop
+          key: ${{ matrix.platform }}-desktop-qt${{ env.QT_VERSION }}
       - name: Resolve locked dependencies
         shell: bash
         run: cargo fetch --manifest-path rust-core/Cargo.toml --locked
