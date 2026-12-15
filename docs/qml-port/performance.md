@@ -84,20 +84,29 @@ the GitLama repository with History and a commit diff open (8,665 items).
   3.4-3.7 s to 2.0-2.2 s (three runs each). Alternating processes (QML from
   the tree, 168 requests, four runs each): median GUI CPU per presented size
   51 ms before and 36 ms after, 49-55 against 69-90 presented sizes.
-- **Remaining cost** is spread out: polish and layout 18%, anchor and
-  geometry propagation 14%, rendering 10%, scene graph sync 5%, text relayout
-  of elided labels 3-4%, delegates created as the window grows 3%, `Loader`
-  geometry 2.5%. Delegates added during the drag still switch subtree
-  notification back on once each, before their bindings settle; together all
-  walks now cost 1.5%.
-- **Not established.** Four other agents were measuring on the same machine
-  (load 3-38, nine headless outputs, 17-62 ms per `hyprctl` call), which
-  capped the scripted drag at 20-35 requests per second instead of about 70.
-  Under that cap the probe measured 8.8 against 11.1 sizes/s and a median
-  configure-to-commit of 104 against 76 ms (six alternating pairs), so the
-  targets (median below 6 ms, at least 60 sizes/s at 1920x1200@1.25 and 4K)
-  remain to be confirmed on an idle machine with the probe in
-  `~/dev/temp/wayland-resize-probe`.
+- **Probe, idle machine.** `~/dev/temp/wayland-resize-probe`, same build
+  with and without the Meridian change (QML from the tree), History with a
+  commit diff selected, three alternating runs each:
+
+  | Output | Before: sizes/s | Before: median | After: sizes/s | After: median |
+  | --- | --- | --- | --- | --- |
+  | 1920x1200@1.25 | 53-55 | 13-18 ms | 67-68 | 7.1-8.7 ms |
+  | 3840x2160@2 | 41-53 | 16-20 ms | 51-75 | 8.3-11 ms |
+
+  GUI CPU at 1920x1200 went from 108-116% to 99-106% of a core. The 51 sizes/s
+  4K run got only 65 requests/s from the compositor; the others got about 90.
+  The target of at least 60 sizes/s holds at 1920x1200 and in two of three 4K
+  runs. The median of 6 ms or less (configure to commit) is not reached; p90 is
+  17-19 ms.
+- **Remaining cost** (GUI thread, inclusive, 1920x1200 drag after the change)
+  has no single owner: expose and render 17% (most of it the RHI frame end),
+  geometry propagation 15%, polish 12%, binding updates 9%, scene graph sync
+  8%, `Loader` geometry 7%, delegates created as the window grows 5%, text
+  layout and shaping of elided labels 7%. Delegates added during the drag still
+  switch subtree notification back on once each, before their bindings settle;
+  together all walks now cost about 2%. Going further means doing less work
+  per size (fewer width-bound bindings and anchors in the rows), not removing
+  one hotspot.
 
 ## Findings (2026-11-28)
 
