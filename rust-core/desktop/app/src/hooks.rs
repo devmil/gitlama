@@ -5,6 +5,7 @@ use qtbridge::qobject;
 unsafe extern "C" {
     fn gitlama_keyboard_modifiers() -> i32;
     fn gitlama_dev_wheel(x: f64, y: f64, dx: i32, dy: i32, phase: i32, modifiers: i32) -> bool;
+    fn gitlama_dev_viewport_observers() -> i32;
 }
 
 #[cfg(target_os = "macos")]
@@ -171,6 +172,20 @@ mod platform_hooks {
             }
             // SAFETY: sends a synthetic event on the GUI thread.
             unsafe { super::gitlama_dev_wheel(x, y, dx, dy, phase, modifiers) }
+        }
+
+        /// Development performance checks: logs the items that observe the
+        /// viewport (keep Qt notifying whole subtrees on every geometry
+        /// change) and returns how many there are.
+        #[qslot]
+        fn dev_viewport_observers(&self) -> i32 {
+            if std::env::var_os("GITLAMA_SCREENSHOT").is_none()
+                && std::env::var_os("GITLAMA_DEV_CONTROL").is_none()
+            {
+                return -1;
+            }
+            // SAFETY: walks the Qt Quick item trees on the GUI thread.
+            unsafe { super::gitlama_dev_viewport_observers() }
         }
 
         /// The modifier keys held now (Qt.KeyboardModifiers).

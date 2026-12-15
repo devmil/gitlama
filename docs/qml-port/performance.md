@@ -2,7 +2,7 @@
 
 How the Qt Quick build's interface performance is measured on a Linux desktop,
 and what was found with it. Numbers are from one machine (Omarchy, Hyprland
-0.56, Qt 6.12, Mesa) and describe populations, not budgets.
+0.56-0.57, Qt 6.12, Mesa) and describe populations, not budgets.
 
 ## Setup
 
@@ -14,8 +14,9 @@ and what was found with it. Numbers are from one machine (Omarchy, Hyprland
   `appearance:<json>`, ...), `shot:<png>` (saves the window without quitting),
   `mark:<label>` (a timestamped marker), `lagProbe:on` (logs how late a 10 ms
   timer fires, i.e. how long the GUI thread was blocked, and the size of every
-  presented frame), `dump:<depth>` (the item tree) and `hide:`/`show:` an item
-  by object name or index path, to bisect.
+  presented frame), `dump:<depth>` (the item tree), `observers:` (every item
+  that observes the viewport, see below; also a `GITLAMA_SCREENSHOT` step) and
+  `hide:`/`show:` an item by object name or index path, to bisect.
 - `GITLAMA_DEV_SPANS=<ms>`: the pump logs its commands, tasks and projections
   (`driver.rs`, `trace.rs`) when they take at least that long. Qt property
   signals run QML bindings synchronously, so a projection's span includes the
@@ -37,14 +38,75 @@ python3 tooling/perf/gitlama_perf.py resize /tmp/perf
 hyprctl output remove glperf
 ```
 
+`GITLAMA_QML_DIR=<tree>` before `launch` runs another QML tree (for example
+`git archive <rev> qml | tar -x -C <dir>`) for an A/B comparison, and
+`GITLAMA_PERF_QT_RULES` adds logging rules (`qt.quick.viewport.debug=true`).
+QML from a directory runs without the compiled bytecode the binary embeds, so
+compare like with like.
+
 `grim` captures stay black on a headless output; use `shot:` instead. Frame
 gaps include idle time, so GUI blocking comes from the lag probe and GUI-thread
 CPU time, not from `perWindowFrameDelta`.
 
-For native stacks, `perf record -e cycles:u --call-graph dwarf --user-callchains`
-works without privileges when it starts the process (`-D -1 --control
+For native stacks, `perf record -e cpu-clock:u --call-graph dwarf --user-callchains`
+works without privileges when it starts the process (hardware `cycles` are
+unavailable at `perf_event_paranoid=2`, and `ptrace_scope=1` forbids attaching) (`-D -1 --control
 fifo:...` records only the interesting window). `qmlprofiler` needs QML
 debugging compiled in and was not used.
+
+## Findings (2026-12-15): empty labels observing the viewport
+
+Measured on Hyprland 0.57.2, Qt 6.12.1, Mesa, a headless 1920x1200@1.25 output,
+the GitLama repository with History and a commit diff open (8,665 items).
+
+- **Cause.** Qt's `Text` sets `QQuickItem::ItemObservesViewport` when it is
+  created and clears it only when its text is first set to a *different*
+  value (`qquicktext.cpp`, unchanged on Qt's dev branch). A label that starts
+  empty never is: hidden counts, `MeridianSwapText`'s leaving text, rolling
+  number digits, blank diff line numbers. 414 items observed the viewport
+  (345 in Changes, 12 on the welcome screen). Each one keeps subtree
+  notification on for all its ancestors, so every geometry change walked the
+  whole window (`QQuickItemPrivate::transformChanged`, 29% self time of the
+  GUI thread during a resize), and each one repainted itself on every walk.
+- **Not the cause.** `TextEdit` (diff lines, `MeridianSelectableText`) observes
+  only text over 10,000 characters; `qt.quick.viewport.debug` prints "sees
+  that ... moved" for every `TextEdit` the walk reaches, observing or not.
+  The `observers:` step reads the flag itself.
+- **Fix.** `MeridianText` starts from a zero-width space (Meridian `80ebd71`):
+  Qt applies the type's literal before an instance's value, so the first
+  value, empty included, is a change. A `Component.onCompleted` reset for
+  labels that set no text doubled `Text` creation cost and was left out;
+  such a label keeps the invisible placeholder (`observers:` counts them).
+- **Result.** No item observes the viewport on any screen checked; offscreen
+  screenshots of welcome, History (light, dark) and Changes are
+  pixel-identical. `transformChanged` fell to 1.2% self time. In one process,
+  clearing the flags cut GUI-thread CPU for the same 126 resize requests from
+  3.4-3.7 s to 2.0-2.2 s (three runs each). Alternating processes (QML from
+  the tree, 168 requests, four runs each): median GUI CPU per presented size
+  51 ms before and 36 ms after, 49-55 against 69-90 presented sizes.
+- **Probe, idle machine.** `~/dev/temp/wayland-resize-probe`, same build
+  with and without the Meridian change (QML from the tree), History with a
+  commit diff selected, three alternating runs each:
+
+  | Output | Before: sizes/s | Before: median | After: sizes/s | After: median |
+  | --- | --- | --- | --- | --- |
+  | 1920x1200@1.25 | 53-55 | 13-18 ms | 67-68 | 7.1-8.7 ms |
+  | 3840x2160@2 | 41-53 | 16-20 ms | 51-75 | 8.3-11 ms |
+
+  GUI CPU at 1920x1200 went from 108-116% to 99-106% of a core. The 51 sizes/s
+  4K run got only 65 requests/s from the compositor; the others got about 90.
+  The target of at least 60 sizes/s holds at 1920x1200 and in two of three 4K
+  runs. The median of 6 ms or less (configure to commit) is not reached; p90 is
+  17-19 ms.
+- **Remaining cost** (GUI thread, inclusive, 1920x1200 drag after the change)
+  has no single owner: expose and render 17% (most of it the RHI frame end),
+  geometry propagation 15%, polish 12%, binding updates 9%, scene graph sync
+  8%, `Loader` geometry 7%, delegates created as the window grows 5%, text
+  layout and shaping of elided labels 7%. Delegates added during the drag still
+  switch subtree notification back on once each, before their bindings settle;
+  together all walks now cost about 2%. Going further means doing less work
+  per size (fewer width-bound bindings and anchors in the rows), not removing
+  one hotspot.
 
 ## Findings (2026-11-28)
 

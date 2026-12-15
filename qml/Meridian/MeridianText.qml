@@ -68,4 +68,13 @@ Text {
     verticalAlignment: Text.AlignVCenter
     elide: Text.ElideRight
     textFormat: Text.PlainText
+    // Qt's Text observes the viewport from creation until its text is first
+    // set to a different value, and a label that starts empty never is: it
+    // then keeps Qt notifying the whole subtree of every ancestor on each
+    // move and resize, and repaints itself each time (a hidden count or a
+    // swap's leaving text in every list row slowed window resizes several
+    // fold). Starting from a zero-width space makes the first value, empty
+    // included, a change, which ends the observation. Set `text`, even to
+    // "": a label that never does keeps the invisible placeholder.
+    text: "\u200B"
 }

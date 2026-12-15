@@ -53,11 +53,14 @@ def launch(work, repositories, workspace):
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / f"gitlama-perf-{os.getpid()}"
     runtime.mkdir(mode=0o700, exist_ok=True)
     env["GITLAMA_RUNTIME_DIR"] = str(runtime)
-    env["GITLAMA_QML_DIR"] = str(ROOT / "qml")
+    # An exported tree (another revision) can be compared against the checkout.
+    env["GITLAMA_QML_DIR"] = env.get("GITLAMA_QML_DIR", str(ROOT / "qml"))
     env["GITLAMA_DEV_CONTROL"] = str(work / "control")
     env["GITLAMA_DEV_SPANS"] = env.get("GITLAMA_DEV_SPANS", "4")
     env["QT_FORCE_STDERR_LOGGING"] = "1"
-    env["QT_LOGGING_RULES"] = "qt.scenegraph.time.renderloop=true"
+    # GITLAMA_PERF_QT_RULES adds rules, e.g. qt.quick.viewport.debug=true.
+    env["QT_LOGGING_RULES"] = ";".join(filter(None, ["qt.scenegraph.time.renderloop=true",
+                                                    os.environ.get("GITLAMA_PERF_QT_RULES")]))
     env["QT_MESSAGE_PATTERN"] = "%{time process} %{category}: %{message}"
     (work / "control").write_text("")
     before = {c["pid"] for c in gitlama_windows()}

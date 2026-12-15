@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- Resizing the window is smoother, especially with History and a diff open: GitLama does much less work for each new window size, so the content keeps up better with the window edge.
+
 ## [1.0.0-beta.9] - 2026-12-15
 
 - GitLama now requires macOS 14.4 or newer on a Mac. It is built with Qt 6.12, the new long-term support release.

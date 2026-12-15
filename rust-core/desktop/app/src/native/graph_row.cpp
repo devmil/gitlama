@@ -2,6 +2,8 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QWheelEvent>
 #include <QtGui/QWindow>
+#include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
 #include "graph_row.h"
 #include "syntax_highlighter.h"
 #include "text_formatter.h"
@@ -490,4 +492,42 @@ extern "C" bool gitlama_dev_wheel(double x, double y, int dx, int dy, int phase,
                           : gesture ? Qt::ScrollUpdate : Qt::NoScrollPhase, false);
     QCoreApplication::sendEvent(window, &event);
     return event.isAccepted();
+}
+
+// Development performance checks: logs every item of the shown windows that has
+// QQuickItem::ItemObservesViewport set (its type, object name, text length and
+// ancestor types; no content) and returns how many there are. Each observer
+// keeps Qt walking its ancestors' whole subtrees on every geometry change.
+namespace {
+void collectViewportObservers(QQuickItem *item, int &count, int &items, int &placeholders) {
+    ++items;
+    // A MeridianText that never set its text keeps its zero-width-space placeholder.
+    if (item->property("text").toString() == QStringLiteral(u"\u200B")) {
+        ++placeholders;
+        qInfo("gitlama-dev-placeholder %s name=%s", item->metaObject()->className(), qPrintable(item->objectName()));
+    }
+    if (item->flags().testFlag(QQuickItem::ItemObservesViewport)) {
+        ++count;
+        QString ancestors;
+        for (QQuickItem *parent = item->parentItem(); parent && ancestors.size() < 400; parent = parent->parentItem())
+            ancestors += QLatin1Char('<') + QString::fromLatin1(parent->metaObject()->className());
+        qInfo("gitlama-dev-observer %s name=%s textLength=%d visible=%d %s", item->metaObject()->className(),
+              qPrintable(item->objectName()), int(item->property("text").toString().size()), item->isVisible(),
+              qPrintable(ancestors));
+    }
+    const auto children = item->childItems();
+    for (QQuickItem *child : children)
+        collectViewportObservers(child, count, items, placeholders);
+}
+} // namespace
+
+extern "C" int gitlama_dev_viewport_observers() {
+    int count = 0, items = 0, placeholders = 0;
+    const auto windows = QGuiApplication::topLevelWindows();
+    for (QWindow *window : windows) {
+        if (auto *quick = qobject_cast<QQuickWindow *>(window); quick && quick->isVisible())
+            collectViewportObservers(quick->contentItem(), count, items, placeholders);
+    }
+    qInfo("gitlama-dev-observers %d of %d items, %d text placeholders", count, items, placeholders);
+    return count;
 }
