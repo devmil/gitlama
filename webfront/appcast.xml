@@ -6,6 +6,16 @@
     <description>GitLama updates for macOS</description>
     <language>en</language>
     <item>
+      <title>GitLama 1.0.0-beta.10</title>
+      <link>https://devmil.de/gitlama/releases.html</link>
+      <sparkle:version>79</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;ul&gt;&lt;li&gt;Resizing the window is smoother, especially with History and a diff open: GitLama does much less work for each new window size, so the content keeps up better with the window edge.&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.10-79/GitLama-1.0.0-beta.10-79-macos-arm64.dmg" length="62403105" type="application/octet-stream" sparkle:edSignature="V7QM+7+h9C0XtcnVvPKcveVtD/KVdXPHnyAGMYaTljQJFZxTN9sWfbozPkEkcw2Qyd8fSjBAU8HTqKq1SaM5CQ==" />
+    </item>
+    <item>
       <title>GitLama 1.0.0-beta.9</title>
       <link>https://devmil.de/gitlama/releases.html</link>
       <sparkle:version>78</sparkle:version>
@@ -44,16 +54,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;ul&gt;&lt;li&gt;GitLama now checks spelling as you write commit and merge messages. Misspelled words are underlined; right-click one to pick a suggestion, add it to your dictionary or ignore it. On Linux this needs Enchant and a dictionary installed; Settings › Git shows whether spell checking works and, if not, what to install, with the command for your distribution.&lt;/li&gt;&lt;li&gt;If you write in more than one language, choose all of them in Settings › Git › Spell checking: a word counts as correct when any of them knows it. The section now also appears on macOS and Windows and explains how to add more languages on each system.&lt;/li&gt;&lt;li&gt;The branch filter editor stays inside the window when opened near its bottom edge, toolbar icons are centred, disabled segmented choices look disabled, and settings rows stay readable in narrow windows.&lt;/li&gt;&lt;li&gt;Creating or checking out a branch now shows that GitLama is working, and the repository waits until it is done, so other actions can no longer interfere with a slow checkout.&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.6-75/GitLama-1.0.0-beta.6-75-macos-arm64.dmg" length="61845642" type="application/octet-stream" sparkle:edSignature="olpvnZttQKLgFQ9IxLcy/VitkqLpqK+7HM2+FslaTzAKk1oC259Zk8QtZbJStsshxLZwi9+TuclDfGZTd1PZDQ==" />
-    </item>
-    <item>
-      <title>GitLama 1.0.0-beta.5</title>
-      <link>https://devmil.de/gitlama/releases.html</link>
-      <sparkle:version>74</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-beta.5</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;ul&gt;&lt;li&gt;On Windows, console windows no longer flash up while GitLama checks for updates, refreshes or talks to Git.&lt;/li&gt;&lt;li&gt;On Windows, the GitLama icon appears in the Start menu, the taskbar and the window title bar.&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.5-74/GitLama-1.0.0-beta.5-74-macos-arm64.dmg" length="60784410" type="application/octet-stream" sparkle:edSignature="m1FjXKNrrEqcqiIVCLy2/KD9Kxxut9XyKrvBYQ4HE3RSMK5MYsBIyjIlvrO/15sqKMIWYHKrdaHfhyvsiUV8DA==" />
     </item>
   </channel>
 </rss>
