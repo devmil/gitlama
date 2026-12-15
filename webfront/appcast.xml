@@ -6,6 +6,16 @@
     <description>GitLama updates for macOS</description>
     <language>en</language>
     <item>
+      <title>GitLama 1.0.0-beta.9</title>
+      <link>https://devmil.de/gitlama/releases.html</link>
+      <sparkle:version>78</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;ul&gt;&lt;li&gt;GitLama now requires macOS 14.4 or newer on a Mac. It is built with Qt 6.12, the new long-term support release.&lt;/li&gt;&lt;li&gt;On Linux, choosing a file or folder now always opens your desktop&amp;#x27;s own file chooser, including on Hyprland and other setups where GitLama showed a plain built-in picker before.&lt;/li&gt;&lt;li&gt;Improved the German translation across GitLama for consistent terminology, consistent informal address (&amp;quot;du&amp;quot;), and more natural phrasing in diffs, conflicts, history, staging, and diagnostics.&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.9-78/GitLama-1.0.0-beta.9-78-macos-arm64.dmg" length="62024313" type="application/octet-stream" sparkle:edSignature="wNm4+7LVHzVWyuDZQjw9CSmQAKocSoJs7qCSp2/u7jrUIN+JF6c7g96JZju3TTKTOjuI8Ydtrv2gHsG+FTEQDg==" />
+    </item>
+    <item>
       <title>GitLama 1.0.0-beta.8</title>
       <link>https://devmil.de/gitlama/releases.html</link>
       <sparkle:version>77</sparkle:version>
@@ -44,16 +54,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;ul&gt;&lt;li&gt;On Windows, console windows no longer flash up while GitLama checks for updates, refreshes or talks to Git.&lt;/li&gt;&lt;li&gt;On Windows, the GitLama icon appears in the Start menu, the taskbar and the window title bar.&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.5-74/GitLama-1.0.0-beta.5-74-macos-arm64.dmg" length="60784410" type="application/octet-stream" sparkle:edSignature="m1FjXKNrrEqcqiIVCLy2/KD9Kxxut9XyKrvBYQ4HE3RSMK5MYsBIyjIlvrO/15sqKMIWYHKrdaHfhyvsiUV8DA==" />
-    </item>
-    <item>
-      <title>GitLama 1.0.0-beta.4</title>
-      <link>https://devmil.de/gitlama/releases.html</link>
-      <sparkle:version>73</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-beta.4</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;ul&gt;&lt;li&gt;Creating a branch (and other branch, tag and remote changes) sometimes did nothing after you confirmed it. GitLama now only stops when something the change depends on really changed since you confirmed it, and it waits longer for large repositories to load, also before changes in repositories on another computer and when it refreshes after an operation. Hosts receive a new GitLama helper.&lt;/li&gt;&lt;li&gt;Push and Pull now default to the remote your branch tracks instead of always pre-selecting `origin`. When a push will create a new branch on the chosen remote, the Push dialog now says so clearly before you push.&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.4-73/GitLama-1.0.0-beta.4-73-macos-arm64.dmg" length="59977446" type="application/octet-stream" sparkle:edSignature="GCrzQSvj1+x84xoLHKA1mDn2SnBaWG68nXa8Yg82yxzR5ge+LAMw5waipVhEz9RhKcifOyAKhUOXKVa0zcgWDg==" />
     </item>
   </channel>
 </rss>
