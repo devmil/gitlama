@@ -280,7 +280,7 @@ class DebugSymbolsTest(unittest.TestCase):
                     binaries.append({**file_record(binary, relative), 'identity': identity(binary), 'coverage': 'separate_helper_archive', 'helper_unit': target})
             records = [{'file': name, 'bytes': len(value), 'sha256': hashlib.sha256(value).hexdigest()} for name, value in content.items()]
             packet = {'schema': 1, 'unit': unit, 'version': VERSION.marketing, 'build': VERSION.build,
-                'provenance': {'source_commit': commit, 'build_purpose': purpose, 'qt_version': None if helper else '6.11.2', 'rustc': 'rustc fixture', 'shared_git_revision': 'f' * 40},
+                'provenance': {'source_commit': commit, 'build_purpose': purpose, 'qt_version': None if helper else '6.12.1', 'rustc': 'rustc fixture', 'shared_git_revision': 'f' * 40},
                 'binaries': binaries, 'files': records,
                 'packages': [file_record(packages / artifact_name(VERSION, *target), artifact_name(VERSION, *target))
                              for target in TARGETS if not helper and target[0] == ('macos' if mac else 'windows' if win else 'linux')]}

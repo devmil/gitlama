@@ -80,7 +80,8 @@ def require_file(path: Path, label: str) -> None:
 
 SPARKLE_VERSION = "2.10.0"
 SPARKLE_SHA256 = "c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c"
-MACOS_MINIMUM_SYSTEM = "13.0"
+# Qt 6.12 frameworks are built for macOS 14.4 (their LC_BUILD_VERSION minos).
+MACOS_MINIMUM_SYSTEM = "14.4"
 
 
 def bundle_path(platform_name: str) -> Path:

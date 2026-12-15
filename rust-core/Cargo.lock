@@ -676,6 +676,7 @@ name = "gitlama-workbench"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "dbus",
  "devmil-git",
  "futures",
  "getrandom 0.3.3",

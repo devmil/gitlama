@@ -24,6 +24,8 @@ impl Topics {
     pub const CONFLICTS: Topics = Topics(1 << 13);
     /// Work the application's operation center lists started or ended (a transfer).
     pub const ACTIVITY: Topics = Topics(1 << 14);
+    /// A file or folder picker answered (`file_picker`).
+    pub const PICKERS: Topics = Topics(1 << 15);
     pub const ALL: Topics = Topics(u64::MAX);
 
     pub fn contains(self, other: Topics) -> bool {

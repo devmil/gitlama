@@ -16,7 +16,7 @@ RELEASES_URL = f"{SITE}/releases.html"
 
 
 def _minimum_macos(asset: dict[str, Any]) -> str:
-    # "macOS 13.0 and Git 2.39" -> "13.0"
+    # "macOS 14.4 and Git 2.39" -> "14.4"
     words = str(asset["minimum_system"]).split()
     if len(words) < 2 or words[0] != "macOS":
         raise ValueError("macOS release asset has no minimum system version")

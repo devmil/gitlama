@@ -151,11 +151,12 @@ extern "C" fn gitlama_file_open_requested(path: *const std::ffi::c_char, length:
     let _ = gitlama_workbench::cli::queue_open_request(bytes);
 }
 
-/// File and folder pickers use the desktop portal (the platform's own chooser, also on
-/// Hyprland and other compositors without a Qt platform theme) unless a theme is configured.
-/// Without one, Qt falls back to its own QML picker.
+/// Without a configured platform theme, Qt uses the bundled desktop-portal theme, which
+/// follows the desktop's settings and opens links through the portal. The file and folder
+/// pickers do not depend on it: they call the portal directly (`file_picker`), whatever
+/// theme the session sets.
 #[cfg(target_os = "linux")]
-fn prefer_portal_dialogs() {
+fn prefer_portal_platform_theme() {
     if std::env::var_os("QT_QPA_PLATFORMTHEME").is_none_or(|value| value.is_empty()) {
         // SAFETY: runs first in main, before any thread exists.
         unsafe { std::env::set_var("QT_QPA_PLATFORMTHEME", "xdgdesktopportal") };
@@ -198,7 +199,7 @@ fn main() {
 
     #[cfg(target_os = "linux")]
     {
-        prefer_portal_dialogs();
+        prefer_portal_platform_theme();
         prefer_wayland_basic_render_loop();
     }
     // A command for the running window is handed to it; this process ends.
@@ -234,7 +235,12 @@ fn main() {
     }
     let commands = Commands::new(Arc::clone(&waker));
     let notifier = Notifier::new();
-    let app = App::new(notifier);
+    let app = App::new(notifier.clone());
+    // The pickers outlive bootstrap retries: they belong to the window.
+    let file_pickers = gitlama_workbench::file_picker::FilePickerService::new(
+        gitlama_workbench::file_picker::platform_chooser(),
+        notifier,
+    );
 
     let state = Rc::new(RefCell::new(AppState::default()));
     AppState::attach_qobject(&state);
@@ -348,6 +354,11 @@ fn main() {
     )));
     gitlama_qt::SpellCheckState::attach_qobject(&spell_check);
 
+    let file_picker = Rc::new(RefCell::new(gitlama_qt::FilePickerState::new(Rc::clone(
+        &file_pickers,
+    ))));
+    gitlama_qt::FilePickerState::attach_qobject(&file_picker);
+
     let driver = Rc::new(Driver {
         inspection_windows: window_registry,
         inspector_blame: Rc::clone(&inspector_blame),
@@ -358,6 +369,7 @@ fn main() {
         line_selection: Rc::clone(&line_selection),
         line_rows: Rc::clone(&line_rows),
         spell_check: Rc::clone(&spell_check),
+        file_picker: Rc::clone(&file_picker),
         conflicts: Rc::clone(&conflicts),
         conflict_rows: Rc::clone(&conflict_rows),
         settings: Rc::clone(&settings),
@@ -436,6 +448,7 @@ fn main() {
             inspection_windows.borrow().as_qvariant(),
         ),
         ("spellCheck", spell_check.borrow().as_qvariant()),
+        ("filePicker", file_picker.borrow().as_qvariant()),
         ("patches", patches.borrow().as_qvariant()),
         ("hosting", hosting.borrow().as_qvariant()),
         ("remote", remote.borrow().as_qvariant()),
@@ -448,6 +461,8 @@ fn main() {
         .load_qml_from_file(&main_qml)
         .run();
 
+    // Open pickers close; their late answers are dropped.
+    file_pickers.shutdown();
     // Flush settings and dispose the services before the engine goes.
     {
         let done = Rc::new(std::cell::Cell::new(false));

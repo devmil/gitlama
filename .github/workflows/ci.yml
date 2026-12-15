@@ -20,7 +20,7 @@ env:
   # would grow it without speeding a new commit.
   CARGO_INCREMENTAL: '0'
   RUST_VERSION: '1.97.1'
-  QT_VERSION: '6.11.2'
+  QT_VERSION: '6.12.1'
 
 jobs:
   # Website, documentation, signed release metadata and a version-only release
@@ -122,7 +122,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends clang pkg-config patchelf git-lfs \
             libgl1-mesa-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
-            libxcb-xinerama0 libfontconfig1 libdbus-1-3 libdbus-1-dev
+            libxcb-xinerama0 libfontconfig1 libdbus-1-3 libdbus-1-dev dbus
       - name: Install Qt
         if: ${{ matrix.platform != 'windows' }}
         uses: jurplel/install-qt-action@v4
@@ -131,7 +131,7 @@ jobs:
           setup-python: false
           modules: ${{ matrix.platform == 'linux' && 'qtwaylandcompositor' || '' }}
           cache: true
-      # aqtinstall cannot read Qt 6.11's per-architecture Windows repository.
+      # aqtinstall cannot read Qt 6.11+'s per-architecture Windows repository.
       - name: Install Qt on Windows
         if: ${{ matrix.platform == 'windows' }}
         shell: pwsh

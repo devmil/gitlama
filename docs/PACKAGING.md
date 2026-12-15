@@ -6,7 +6,7 @@
 
 | Native host | Required artifact | Minimum |
 | --- | --- | --- |
-| macOS ARM64 | DMG containing GitLama.app | macOS 13.0, Git 2.39 |
+| macOS ARM64 | DMG containing GitLama.app | macOS 14.4, Git 2.39 |
 | Windows x64 | MSI | Windows 10 1809, Git 2.39 |
 | Linux x64 | AppImage, DEB, RPM, Arch Linux pkg.tar.zst, portable tar.gz | glibc 2.35, Git 2.39 |
 

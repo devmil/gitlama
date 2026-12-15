@@ -91,6 +91,13 @@ Use `MeridianDialog` (or `MeridianDialogSurface` for a custom layout) for
 every application dialog. Shadow, surface, spacing and
 scrim come from meridian_ui; a dialog opened from another keeps one scrim.
 
+Open every file and folder picker through [`FilePicker`](qml/GitLama/FilePicker.qml)
+with a `PickerSlot` key from `rust-core/desktop/workbench/src/file_picker.rs`.
+On Linux it calls the XDG desktop portal from Rust (whatever Qt platform theme
+the session sets); Qt Quick Dialogs open only on macOS and Windows, or when no
+portal answers. `scripts/check_architecture.py` rejects a `FileDialog` or
+`FolderDialog` anywhere else.
+
 ## Desktop menus
 
 - Render every context menu and action/overflow menu with the operating system's

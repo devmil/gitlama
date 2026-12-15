@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- GitLama now requires macOS 14.4 or newer on a Mac. It is built with Qt 6.12, the new long-term support release.
+- On Linux, choosing a file or folder now always opens your desktop's own file chooser, including on Hyprland and other setups where GitLama showed a plain built-in picker before.
 - Improved the German translation across GitLama for consistent terminology, consistent informal address ("du"), and more natural phrasing in diffs, conflicts, history, staging, and diagnostics.
 
 ## [1.0.0-beta.8] - 2026-12-14

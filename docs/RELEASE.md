@@ -14,7 +14,7 @@ Every bump except `none` increments the global build. Stable patch, minor and ma
 The CI and release workflows, `scripts/install-qt-windows.py` and
 `tooling/linux-release/Dockerfile` install the same Qt release (`QT_VERSION`: install-qt-action on the macOS and
 Linux runners, aqtinstall in the Linux release image, and Qt's own online
-repository on Windows, which aqtinstall cannot read for Qt 6.11). Change
+repository on Windows, which aqtinstall cannot read since Qt 6.11). Change
 them together; `scripts/collect-debug-symbols.py` records the Qt version of every
 build, and collection refuses a release whose units used different Qt versions.
 The Linux image builds on Ubuntu 22.04 so the packages keep the glibc 2.35 floor.

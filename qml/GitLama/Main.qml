@@ -35,6 +35,7 @@ Window {
     required property var inspectorBlame
     required property var inspectionWindows
     property var spellCheck: null
+    property var filePicker: null
 
     // A command forwarded from the command line brings the window forward.
     Connections {
@@ -126,6 +127,7 @@ Window {
         Store.workingDiff = workingDiff
         Store.commit = commit
         Store.spellCheck = spellCheck
+        Store.filePicker = filePicker
         Store.workflows = workflows
         Store.settings = settings
         Store.conflicts = conflicts

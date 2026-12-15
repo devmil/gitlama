@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as C
-import QtQuick.Dialogs
 import Meridian
 
 // Worktrees, submodules and Git LFS of the active repository: each a disclosure with its rows and actions,
@@ -379,12 +378,13 @@ MeridianPanel {
             }
         ]
     }
-    FolderDialog {
+    FilePicker {
         id: folderPicker
-        onAccepted: {
-            const text = selectedFolder.toString()
-            pathField.text = text.startsWith("file://") ? decodeURIComponent(text.slice(Qt.platform.os === "windows" ? 8 : 7)) : text
-        }
+        key: "worktreeFolder"
+        mode: "openFolder"
+        onAccepted: path => pathField.text = path
+        onFailed: Notifications.show(L10n.t("filePickerFailed"), true)
+        onUnavailable: Notifications.show(L10n.t("filePickerFailed"), true)
     }
 
     function showCreateWorktree() { createWorktree.show() }

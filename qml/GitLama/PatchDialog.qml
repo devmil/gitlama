@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Dialogs
 import Meridian
 
 // The patch dialog: Create writes a patch to a
@@ -40,10 +39,6 @@ MeridianDialog {
         else
             Store.patches.apply()
     }
-    function localPath(url) {
-        const text = url.toString()
-        return text.startsWith("file://") ? decodeURIComponent(text.slice(Qt.platform.os === "windows" ? 8 : 7)) : text
-    }
 
     widthClass: MeridianDialog.Form
     title: L10n.t("patchTitle")
@@ -52,15 +47,22 @@ MeridianDialog {
     onSubmitted: submit()
     onClosed: Store.patches.end()
 
-    FolderDialog {
+    FilePicker {
         id: destinationPicker
-        onAccepted: Store.patches.chooseDestination(dialog.localPath(selectedFolder))
+        key: "patchDestination"
+        mode: "openFolder"
+        onAccepted: path => Store.patches.chooseDestination(path)
+        onFailed: Notifications.show(L10n.t("filePickerFailed"), true)
+        onUnavailable: Notifications.show(L10n.t("filePickerFailed"), true)
     }
-    FileDialog {
+    FilePicker {
         id: patchPicker
-        fileMode: FileDialog.OpenFile
+        key: "patchFile"
+        mode: "openFile"
         nameFilters: ["*.patch *.diff"]
-        onAccepted: Store.patches.chooseFile(dialog.localPath(selectedFile))
+        onAccepted: path => Store.patches.chooseFile(path)
+        onFailed: Notifications.show(L10n.t("filePickerFailed"), true)
+        onUnavailable: Notifications.show(L10n.t("filePickerFailed"), true)
     }
 
     Column {

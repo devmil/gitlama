@@ -13,7 +13,8 @@ Rust (Cargo dependencies and `use` paths):
 
 QML (qml/GitLama):
 - The UI imports only Qt modules, Meridian, GitLama and its native items; it
-  loads no code at run time and opens no Qt Quick Controls menu.
+  loads no code at run time, opens no Qt Quick Controls menu and opens file
+  and folder pickers only through FilePicker.
 - No credential field reaches the bridge or the UI.
 """
 from pathlib import Path
@@ -129,6 +130,9 @@ for path in sorted((root / 'qml/GitLama').rglob('*.qml')):
         errors.append(f'{rel}: opens a Qt Quick Controls menu; use CommandMenu')
     if re.search(r'^\s*import\s+Qt\.labs\.platform', text, re.M) and path.name != 'CommandMenu.qml':
         errors.append(f'{rel}: uses the native menu module outside CommandMenu')
+    # File and folder pickers go through FilePicker: the desktop portal on Linux.
+    if path.name != 'FilePicker.qml' and re.search(r'^\s*(FileDialog|FolderDialog)\s*\{', text, re.M):
+        errors.append(f'{rel}: opens a Qt Quick file dialog; use FilePicker')
 assert not errors, '\n'.join(errors)
 
 windows_forwarding = (root / 'rust-core/src/cli_forwarding/windows.rs').read_text(encoding="utf-8")

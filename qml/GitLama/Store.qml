@@ -54,6 +54,8 @@ QtObject {
     property var inspectionWindows: null
     /// The platform spell-check bridge (SpellCheckState).
     property var spellCheck: null
+    /// The file and folder pickers (FilePickerState): the desktop portal on Linux.
+    property var filePicker: null
     /// Development screenshots: the window to capture instead of the main one.
     property var screenshotWindow: null
     /// The OperationsState bridge (logbook, activity).

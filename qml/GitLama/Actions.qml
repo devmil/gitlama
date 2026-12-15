@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Dialogs
 import QtQuick.Controls.Basic as C
 import QtCore
 import Meridian
@@ -315,20 +314,21 @@ Item {
     Lazy {
         id: archiveDestinationLazy
         sourceComponent: Component {
-            FileDialog {
+            FilePicker {
                 id: archiveDestination
                 property string commit
                 property string prefix
-                fileMode: FileDialog.SaveFile
+                key: "archiveDestination"
+                mode: "saveFile"
                 nameFilters: ["*.zip"]
                 defaultSuffix: "zip"
-                onAccepted: {
-                    const url = selectedFile.toString()
+                onAccepted: path => {
                     // Loaded first, so it sees the archive start running and opens.
                     archiveProgressLazy.get()
-                    Store.workflows.saveCommitArchive(commit, prefix,
-                        url.startsWith("file://") ? decodeURIComponent(url.slice(Qt.platform.os === "windows" ? 8 : 7)) : url)
+                    Store.workflows.saveCommitArchive(archiveDestination.commit, archiveDestination.prefix, path)
                 }
+                onFailed: Notifications.show(L10n.t("filePickerFailed"), true)
+                onUnavailable: Notifications.show(L10n.t("filePickerFailed"), true)
             }
         }
     }
@@ -578,8 +578,8 @@ Item {
                 return
             archiveDestinationLazy.get().commit = commit
             archiveDestinationLazy.get().prefix = Store.workflows.archiveName(active.label ?? "", commit)
-            archiveDestinationLazy.get().currentFile = "file://" + StandardPaths.writableLocation(StandardPaths.DownloadLocation).toString().replace("file://", "")
-                + "/" + archiveDestinationLazy.get().prefix + ".zip"
+            archiveDestinationLazy.get().currentFolder = StandardPaths.writableLocation(StandardPaths.DownloadLocation)
+            archiveDestinationLazy.get().suggestedName = archiveDestinationLazy.get().prefix + ".zip"
             archiveDestinationLazy.get().open()
             return
         }
@@ -834,36 +834,33 @@ Item {
     Lazy {
         id: folderDialogLazy
         sourceComponent: Component {
-            FolderDialog {
+            FilePicker {
                 id: folderDialog
                 property int promptId: -1
+                key: "repositoryFolder"
+                mode: "openFolder"
                 // A portal can place its picker behind the window or never show it; the window
                 // stays usable meanwhile instead of blocking every click.
                 modality: Qt.NonModal
                 function ask(id) {
                     promptId = id
                     open()
-                    // Without a platform picker and without Qt's own (a missing module), open()
-                    // shows nothing: answer as canceled instead of waiting forever.
-                    Qt.callLater(() => {
-                        if (promptId === id && !visible) {
-                            actionsRoot.answer(id, null)
-                            promptId = -1
-                            Notifications.show(L10n.t("folderPickerUnavailable"), true)
-                        }
-                    })
                 }
-                onAccepted: {
-                    const url = selectedFolder.toString()
-                    const path = url.startsWith("file://") ? decodeURIComponent(url.slice(Qt.platform.os === "windows" ? 8 : 7)) : url
-                    actionsRoot.answer(promptId, path)
+                function settle(path) {
+                    const id = promptId
                     promptId = -1
+                    if (id >= 0)
+                        actionsRoot.answer(id, path)
                 }
-                onRejected: {
-                    if (promptId < 0)
-                        return
-                    actionsRoot.answer(promptId, null)
-                    promptId = -1
+                onAccepted: path => settle(path)
+                onRejected: settle(null)
+                onUnavailable: {
+                    settle(null)
+                    Notifications.show(L10n.t("folderPickerUnavailable"), true)
+                }
+                onFailed: {
+                    settle(null)
+                    Notifications.show(L10n.t("filePickerFailed"), true)
                 }
             }
         }

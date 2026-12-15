@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Dialogs
 import Meridian
 
 // The repository mark editor: an icon and a
@@ -61,15 +60,17 @@ MeridianDialog {
     onSubmitted: save()
     onClosed: { started = false; Store.workspace.endTabAppearance() }
 
-    FileDialog {
+    FilePicker {
         id: imagePicker
-        fileMode: FileDialog.OpenFile
+        key: "repositoryIcon"
+        mode: "openFile"
         nameFilters: ["*.png *.jpg *.jpeg *.gif *.webp *.bmp *.ico *.svg"]
-        onAccepted: {
-            const url = selectedFile.toString()
+        onAccepted: path => {
             dialog.saveFailed = false
-            Store.workspace.setAppearanceImage(url.startsWith("file://") ? decodeURIComponent(url.slice(Qt.platform.os === "windows" ? 8 : 7)) : url)
+            Store.workspace.setAppearanceImage(path)
         }
+        onFailed: Notifications.show(L10n.t("filePickerFailed"), true)
+        onUnavailable: Notifications.show(L10n.t("filePickerFailed"), true)
     }
 
     Column {

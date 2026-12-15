@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Dialogs
 import Meridian
 
 // The Custom commands settings page: tools found on this computer, the configured tools, and a form
@@ -293,12 +292,12 @@ Column {
         }
     }
 
-    FileDialog {
+    FilePicker {
         id: programPicker
-        fileMode: FileDialog.OpenFile
-        onAccepted: {
-            const text = selectedFile.toString()
-            executableField.text = text.startsWith("file://") ? decodeURIComponent(text.slice(Qt.platform.os === "windows" ? 8 : 7)) : text
-        }
+        key: "customCommandProgram"
+        mode: "openFile"
+        onAccepted: path => executableField.text = path
+        onFailed: Notifications.show(L10n.t("filePickerFailed"), true)
+        onUnavailable: Notifications.show(L10n.t("filePickerFailed"), true)
     }
 }

@@ -28,7 +28,7 @@ The application executable also accepts a single path or `--open <path>` on desk
 
 ## Build from source
 
-You need Rust 1.97.1 (`rust-toolchain.toml`), Qt 6.11 with Qt Quick (`qmake6` on
+You need Rust 1.97.1 (`rust-toolchain.toml`), Qt 6.12 with Qt Quick (`qmake6` on
 the `PATH`, or `QMAKE` pointing at it) and the C/C++ toolchain of your platform
 (Xcode, Visual Studio with C++ desktop tools, or a Linux toolchain with
 pkg-config and OpenGL headers). Then run:

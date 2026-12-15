@@ -2594,6 +2594,7 @@
   "textMenuAddToDictionary": "Zum Wörterbuch hinzufügen",
   "textMenuIgnoreSpelling": "Ignorieren",
   "folderPickerUnavailable": "Es konnte keine Ordnerauswahl geöffnet werden. Installiere ein Desktop-Portal (xdg-desktop-portal mit einem Dateiauswahl-Backend) oder ziehe den Repository-Ordner ins Fenster.",
+  "filePickerFailed": "Die Dateiauswahl konnte nicht abgeschlossen werden. Versuche es erneut.",
   "renamedFromHint": "von {path}",
   "workingDiffRenamedFrom": "Umbenannt von {path}",
   "workingDiffMovedFrom": "Verschoben von {path}",

@@ -33,6 +33,7 @@ QtObject {
     required property var inspectorBlame
     required property var inspectionWindows
     property var spellCheck: null
+    property var filePicker: null
     property var window: null
 
     Component.onCompleted: {
@@ -49,7 +50,7 @@ QtObject {
                                                          changes: boot.changes, unstagedRows: boot.unstagedRows,
                                                          stagedRows: boot.stagedRows, workingDiff: boot.workingDiff,
                                                          commit: boot.commit, workflows: boot.workflows, settings: boot.settings,
-                                                         conflicts: boot.conflicts, conflictRows: boot.conflictRows, operations: boot.operations, inspectorBlame: boot.inspectorBlame, inspectionWindows: boot.inspectionWindows, spellCheck: boot.spellCheck,
+                                                         conflicts: boot.conflicts, conflictRows: boot.conflictRows, operations: boot.operations, inspectorBlame: boot.inspectorBlame, inspectionWindows: boot.inspectionWindows, spellCheck: boot.spellCheck, filePicker: boot.filePicker,
                                                          patches: boot.patches, hosting: boot.hosting, remote: boot.remote, lineSelection: boot.lineSelection, lineRows: boot.lineRows })
         if (window === null) {
             console.error("the main window could not be created")
