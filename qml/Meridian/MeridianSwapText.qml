@@ -49,6 +49,7 @@ Item {
 
     MeridianText {
         id: leaving
+        text: ""
         width: root.width
         height: root.height
         role: root.role
