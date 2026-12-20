@@ -167,7 +167,7 @@ impl RewriteService {
                 _ => Err(json!({"key": "stashFailed"})),
             },
             Err(error) => Err(
-                json!({"failure": crate::changes::failure_reason_key(SessionError::from(error).code())}),
+                json!({"failure": crate::notices::failure_reason_key(SessionError::from(error).code())}),
             ),
         }
     }
@@ -242,9 +242,11 @@ impl RewriteService {
     fn report_refused(&self, refusal: Value) {
         match refusal["key"].as_str() {
             Some(key) => self.notices.error(key, Value::Null),
-            None => self.notices.status(
-                "operationFailureWithReason",
-                json!({"operation": {"l10n": "stashFailed"}, "reason": {"l10n": refusal["failure"].as_str().unwrap_or("operationFailureRead")}}),
+            None => self.notices.failure_status(
+                "stashFailed",
+                refusal["failure"]
+                    .as_str()
+                    .unwrap_or("operationFailureRead"),
             ),
         }
     }
@@ -338,7 +340,7 @@ impl RewriteService {
                 }
             }
             Err(error) => self.report_refused(
-                json!({"failure": crate::changes::failure_reason_key(error.code())}),
+                json!({"failure": crate::notices::failure_reason_key(error.code())}),
             ),
         }
     }
@@ -498,7 +500,7 @@ impl RewriteService {
                     }
                 }
                 Err(error) => self.report_refused(
-                    json!({"failure": crate::changes::failure_reason_key(error.code())}),
+                    json!({"failure": crate::notices::failure_reason_key(error.code())}),
                 ),
             }
         }

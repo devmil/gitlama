@@ -796,10 +796,7 @@ impl TransferService {
     }
 
     fn report_session_failure(&self, error: SessionError) {
-        self.notices.error(
-            "operationFailureWithReason",
-            json!({"operation": {"l10n": "transferFailed"}, "reason": {"l10n": crate::changes::failure_reason_key(error.code())}}),
-        );
+        self.notices.session_error("transferFailed", error);
     }
 
     fn report(&self, request: &NativeTransferRequest, result: &NativeTransferExecutionResult) {

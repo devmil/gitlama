@@ -241,13 +241,6 @@ impl Rebases {
         }
     }
 
-    fn report_session(&self, operation: &str, error: SessionError) {
-        self.notices.error(
-            "operationFailureWithReason",
-            json!({"operation": {"l10n": operation}, "reason": {"l10n": crate::changes::failure_reason_key(error.code())}}),
-        );
-    }
-
     /// Lets the user merge `source_name` or rebase onto it.
     pub async fn integrate(&self, source_name: Option<String>, target: Option<String>) {
         let choice = self
@@ -316,7 +309,11 @@ impl Rebases {
             .await
         {
             Ok(plan) => plan,
-            Err(error) => return self.report_session("rebaseFailed", SessionError::from(error)),
+            Err(error) => {
+                return self
+                    .notices
+                    .session_error("rebaseFailed", SessionError::from(error));
+            }
         };
         if let Some(failure) = &plan.failure {
             return self.notices.error(failure_key(failure.kind), Value::Null);
@@ -335,7 +332,7 @@ impl Rebases {
             .await
         {
             Ok(prediction) => prediction,
-            Err(error) => return self.report_session("rebaseFailed", error),
+            Err(error) => return self.notices.session_error("rebaseFailed", error),
         };
         // The editor belongs to the tab it was asked for.
         if !self.same(tab, identity) {
@@ -376,7 +373,11 @@ impl Rebases {
             .await
         {
             Ok(preview) => preview,
-            Err(error) => return self.report_session("rebaseFailed", SessionError::from(error)),
+            Err(error) => {
+                return self
+                    .notices
+                    .session_error("rebaseFailed", SessionError::from(error));
+            }
         };
         if let Some(failure) = &preview.failure {
             return self.notices.error(failure_key(failure.kind), Value::Null);
@@ -427,7 +428,11 @@ impl Rebases {
             .await;
         let result = match result {
             Ok(result) => result,
-            Err(error) => return self.report_session("rebaseFailed", SessionError::from(error)),
+            Err(error) => {
+                return self
+                    .notices
+                    .session_error("rebaseFailed", SessionError::from(error));
+            }
         };
         self.report(rebase_message(&result));
         if matches!(
@@ -487,7 +492,11 @@ impl Rebases {
             .await
         {
             Ok(plan) => plan,
-            Err(error) => return self.report_session("restackFailed", SessionError::from(error)),
+            Err(error) => {
+                return self
+                    .notices
+                    .session_error("restackFailed", SessionError::from(error));
+            }
         };
         let Some(token) = plan.token.filter(|_| plan.failure.is_none()) else {
             return self.notices.error("restackFailed", Value::Null);
@@ -552,7 +561,11 @@ impl Rebases {
             .await;
         let result = match result {
             Ok(result) => result,
-            Err(error) => return self.report_session("restackFailed", SessionError::from(error)),
+            Err(error) => {
+                return self
+                    .notices
+                    .session_error("restackFailed", SessionError::from(error));
+            }
         };
         self.report(restack_message(&result));
         if matches!(

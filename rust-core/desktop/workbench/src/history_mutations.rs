@@ -282,13 +282,6 @@ impl HistoryMutations {
         self.session() == Some((tab, identity))
     }
 
-    fn report_session(&self, operation: &str, error: SessionError) {
-        self.notices.error(
-            "operationFailureWithReason",
-            json!({"operation": {"l10n": operation}, "reason": {"l10n": crate::changes::failure_reason_key(error.code())}}),
-        );
-    }
-
     /// Predicts the conflicts of bringing `target` in, while the tab is busy
     /// and cancelable. None when the prediction could not start.
     pub async fn predict(
@@ -438,7 +431,9 @@ impl HistoryMutations {
                 _ => return self.notices.error("historyMutationFailed", Value::Null),
             },
             Err(error) => {
-                return self.report_session("historyMutationFailed", SessionError::from(error));
+                return self
+                    .notices
+                    .session_error("historyMutationFailed", SessionError::from(error));
             }
         };
         let mut prediction = None;
@@ -451,7 +446,7 @@ impl HistoryMutations {
                 .await
             {
                 Ok(result) => prediction = Some(result),
-                Err(error) => return self.report_session("historyMutationFailed", error),
+                Err(error) => return self.notices.session_error("historyMutationFailed", error),
             }
         }
         // The preview belongs to the tab it was asked for.
@@ -514,7 +509,9 @@ impl HistoryMutations {
         let result = match result {
             Ok(result) => result,
             Err(error) => {
-                return self.report_session("historyMutationFailed", SessionError::from(error));
+                return self
+                    .notices
+                    .session_error("historyMutationFailed", SessionError::from(error));
             }
         };
         let (key, args, error) = result_message(&preview, &result);
