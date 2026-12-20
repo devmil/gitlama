@@ -1,23 +1,22 @@
 //! Owner-only Unix-domain transport for command forwarding.
 
+use super::admission::ReplayGuard;
 use super::protocol::{
     read_request, read_response, write_request, write_response, ForwardAction, ForwardRequest,
-    ForwardResponse, ProtocolError, ResponseCode, MAX_FRAME_LEN, NONCE_LEN, TOKEN_LEN,
+    ForwardResponse, ProtocolError, MAX_FRAME_LEN, NONCE_LEN, TOKEN_LEN,
 };
 use rustix::process::getuid;
-use std::collections::{BTreeSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const DIRECTORY_MODE: u32 = 0o700;
 const PRIVATE_FILE_MODE: u32 = 0o600;
-const MAX_REPLAY_NONCES: usize = 1024;
 const INSTANCE_ELECTION_RETRIES: usize = 32;
 const MAX_CLIENTS: usize = 4;
 static TOKEN_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(1);
@@ -228,36 +227,6 @@ fn forward_request(
     Ok(read_response(&mut frame.as_slice())?)
 }
 
-#[derive(Default)]
-struct ReplayState {
-    ordered: VecDeque<[u8; NONCE_LEN]>,
-    seen: BTreeSet<[u8; NONCE_LEN]>,
-}
-
-#[derive(Default)]
-struct ReplayGuard {
-    state: Mutex<ReplayState>,
-}
-
-impl ReplayGuard {
-    fn accept(&self, nonce: [u8; NONCE_LEN]) -> bool {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !state.seen.insert(nonce) {
-            return false;
-        }
-        state.ordered.push_back(nonce);
-        if state.ordered.len() > MAX_REPLAY_NONCES {
-            if let Some(expired) = state.ordered.pop_front() {
-                state.seen.remove(&expired);
-            }
-        }
-        true
-    }
-}
-
 pub struct ForwardingServer {
     cancellation: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
@@ -356,19 +325,7 @@ fn serve_connection(
         .map_err(io_error)?;
     verify_peer(&stream)?;
     let request = read_request(&mut stream)?;
-    let response = if !constant_time_eq(&request.token, token) {
-        ForwardResponse::Rejected {
-            code: ResponseCode::Authentication,
-            detail: "authentication_failed".to_owned(),
-        }
-    } else if !replay.accept(request.nonce) {
-        ForwardResponse::Rejected {
-            code: ResponseCode::Replay,
-            detail: "replay_rejected".to_owned(),
-        }
-    } else {
-        handler(request.action)
-    };
+    let response = replay.dispatch(request, token, handler.as_ref());
     write_response(&mut stream, &response)?;
     Ok(())
 }
@@ -536,15 +493,6 @@ fn verify_peer(_: &UnixStream) -> Result<(), IpcError> {
     Err(IpcError::UnsupportedPlatform)
 }
 
-fn constant_time_eq(left: &[u8; TOKEN_LEN], right: &[u8; TOKEN_LEN]) -> bool {
-    left.iter()
-        .zip(right)
-        .fold(0_u8, |difference, (left, right)| {
-            difference | (left ^ right)
-        })
-        == 0
-}
-
 fn write_all_bounded(
     stream: &mut UnixStream,
     mut bytes: &[u8],
@@ -595,6 +543,7 @@ fn io_error(error: std::io::Error) -> IpcError {
 mod tests {
     use super::*;
     use crate::cli_forwarding::protocol::AllowedCommand;
+    use crate::cli_forwarding::protocol::ResponseCode;
     use std::os::unix::fs::symlink;
 
     fn fixture() -> RuntimePaths {
