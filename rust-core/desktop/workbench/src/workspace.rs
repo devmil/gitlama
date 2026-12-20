@@ -2,9 +2,17 @@
 //! order and groups, each tab's navigation, the active tab and its session,
 //! and the sessions' events. It is the one owner of the session lifecycle.
 
-use crate::appearance::{PALETTE_COLORS, is_color_key, is_icon, normalize_tab_name};
+mod groups;
+mod navigation;
+mod persistence;
+mod strip;
+
+use navigation::history_projection_changed;
+use strip::TabStrip;
+
+use crate::appearance::{is_color_key, is_icon};
 use crate::backend::lifecycle::SessionLifecycle;
-use crate::history::{BranchFilter, HistoryService, SelectionOrigin};
+use crate::history::{BranchFilter, HistoryService};
 use crate::notify::{Notifier, Topics};
 use crate::rt::{self, PeriodicHandle};
 use crate::session::{
@@ -19,9 +27,7 @@ use gitlama_contract::domain::path_identity::{
 };
 use gitlama_contract::dto::{
     NativeRepositoryEventKind, NativeRepositoryPhase, NativeRepositorySnapshot,
-    NativeRepositoryStatus,
 };
-use gitlama_contract::storage::{NativeTabGroup, NativeWorktreeSettings};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
@@ -216,28 +222,15 @@ impl WorkspaceState {
     /// The tab strip's entries: the tabs of one repository's worktrees stand
     /// side by side and form one entry.
     pub fn tab_entries(&self) -> Vec<Vec<&Tab>> {
-        let mut entries: Vec<Vec<&Tab>> = Vec::new();
-        for tab in &self.tabs {
-            let repository = tab.repository();
-            if let (Some(repository), Some(last)) = (repository, entries.last_mut())
-                && last.last().and_then(|tab| tab.repository()) == Some(repository)
-            {
-                last.push(tab);
-                continue;
-            }
-            entries.push(vec![tab]);
-        }
-        entries
+        strip::entries(&self.tabs)
+            .map(|entry| entry.iter().collect())
+            .collect()
     }
 
     pub fn entry_of(&self, tab_id: Option<u64>) -> Vec<&Tab> {
-        let Some(tab_id) = tab_id else {
-            return Vec::new();
-        };
-        self.tab_entries()
-            .into_iter()
-            .find(|entry| entry.iter().any(|tab| tab.id == tab_id))
-            .unwrap_or_default()
+        tab_id.map_or_else(Vec::new, |id| {
+            strip::entry_of(&self.tabs, id).iter().collect()
+        })
     }
 
     /// The open worktrees of the active tab's repository when more than one.
@@ -428,6 +421,7 @@ pub struct WorkspaceHooks {
 }
 
 pub struct WorkspaceService {
+    strip: RefCell<TabStrip>,
     sessions: Rc<dyn SessionLifecycle>,
     pub history: Rc<HistoryService>,
     settings: Option<Rc<SettingsService>>,
@@ -472,6 +466,7 @@ impl WorkspaceService {
             remotes: RefCell::new(remotes),
             hooks: RefCell::new(WorkspaceHooks::default()),
             notifier,
+            strip: RefCell::default(),
             inner: RefCell::new(Inner {
                 tabs: Vec::new(),
                 groups: Vec::new(),
@@ -536,6 +531,24 @@ impl WorkspaceService {
     pub fn with_tabs<R>(&self, read: impl FnOnce(&[Tab], Option<u64>, &[TabGroup]) -> R) -> R {
         let inner = self.inner.borrow();
         read(&inner.tabs, inner.active_tab_id, &inner.groups)
+    }
+
+    /// Project the strip, active tab and groups from one workspace revision.
+    pub fn project_strip<T, G>(
+        &self,
+        render: impl FnMut(&Tab, u64, u64) -> T,
+        group: impl FnMut(&TabGroup) -> G,
+    ) -> (Vec<T>, Option<u64>, Vec<G>) {
+        let inner = self.inner.borrow();
+        let tabs = self
+            .strip
+            .borrow_mut()
+            .project(&inner.tabs, inner.active_tab_id, render);
+        (
+            tabs,
+            inner.active_tab_id,
+            inner.groups.iter().map(group).collect(),
+        )
     }
 
     pub fn revision(&self) -> u64 {
@@ -1569,492 +1582,6 @@ impl WorkspaceService {
         self.publish_workspace();
     }
 
-    pub fn reorder_tab(&self, tab_id: u64, target_index: usize) {
-        {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            if inner.tabs.len() < 2 {
-                return;
-            }
-            let bounded = target_index.min(inner.tabs.len() - 1);
-            if index == bounded {
-                return;
-            }
-            let tab = inner.tabs.remove(index);
-            inner.tabs.insert(bounded, tab.clone());
-            let before = if bounded > 0 {
-                inner.tabs[bounded - 1].group_id
-            } else {
-                None
-            };
-            let after = if bounded + 1 < inner.tabs.len() {
-                inner.tabs[bounded + 1].group_id
-            } else {
-                None
-            };
-            let group = if before.is_some() && before == after {
-                before
-            } else if tab.group_id.is_some() && (before == tab.group_id || after == tab.group_id) {
-                tab.group_id
-            } else {
-                None
-            };
-            inner.tabs[bounded].group_id = group;
-            Self::keep_worktrees_together(&mut inner, Some(tab_id));
-            Self::keep_groups_together(&mut inner);
-        }
-        self.publish_workspace();
-    }
-
-    /// Puts `tab_id` at `target_index` in `group_id`, or in no group.
-    pub fn move_tab(&self, tab_id: u64, target_index: usize, group_id: Option<u64>) {
-        {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            let group = group_id.filter(|id| Self::group_index(&inner, *id).is_some());
-            let mut tab = inner.tabs.remove(index);
-            tab.group_id = group;
-            let target = target_index.min(inner.tabs.len());
-            inner.tabs.insert(target, tab);
-            Self::keep_worktrees_together(&mut inner, Some(tab_id));
-            Self::keep_groups_together(&mut inner);
-        }
-        self.publish_workspace();
-    }
-
-    /// Puts `tab_id` at `target_index` among the other open worktrees of its
-    /// repository.
-    pub fn move_worktree_tab(&self, tab_id: u64, target_index: i64) {
-        let others: Vec<u64> = {
-            let state = self.workspace();
-            state
-                .entry_of(Some(tab_id))
-                .iter()
-                .filter(|tab| tab.id != tab_id)
-                .map(|tab| tab.id)
-                .collect()
-        };
-        {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            if others.is_empty() {
-                return;
-            }
-            let tab = inner.tabs.remove(index);
-            let target = if target_index < 0 {
-                Self::index(&inner, others[0]).unwrap_or(0)
-            } else if (target_index as usize) < others.len() {
-                Self::index(&inner, others[target_index as usize]).unwrap_or(0)
-            } else {
-                Self::index(&inner, *others.last().expect("others")).map_or(0, |index| index + 1)
-            };
-            let target = target.min(inner.tabs.len());
-            inner.tabs.insert(target, tab);
-        }
-        self.publish_workspace();
-    }
-
-    /// Moves every tab of `group_id` so the group starts at `target_index`.
-    pub fn move_tab_group(&self, group_id: u64, target_index: usize) {
-        {
-            let mut inner = self.inner.borrow_mut();
-            if Self::group_index(&inner, group_id).is_none() {
-                return;
-            }
-            let members: Vec<Tab> = inner
-                .tabs
-                .iter()
-                .filter(|tab| tab.group_id == Some(group_id))
-                .cloned()
-                .collect();
-            if members.is_empty() {
-                return;
-            }
-            inner.tabs.retain(|tab| tab.group_id != Some(group_id));
-            let mut target = target_index.min(inner.tabs.len());
-            if target > 0 && target < inner.tabs.len() {
-                let split = inner.tabs[target - 1].group_id;
-                if split.is_some() && split == inner.tabs[target].group_id {
-                    target = inner
-                        .tabs
-                        .iter()
-                        .rposition(|tab| tab.group_id == split)
-                        .map_or(target, |index| index + 1);
-                }
-            }
-            for (offset, member) in members.into_iter().enumerate() {
-                inner.tabs.insert(target + offset, member);
-            }
-        }
-        self.publish_workspace();
-    }
-
-    /// Gives `group_id` its name, colour and icon at once.
-    pub fn edit_tab_group(&self, group_id: u64, name: &str, color: &str, icon: Option<&str>) {
-        let name = normalize_tab_name(name).unwrap_or_default();
-        let color = color.to_owned();
-        let icon = icon.filter(|icon| is_icon(icon)).map(str::to_owned);
-        self.update_group(group_id, |group| {
-            group.name = name;
-            if is_color_key(&color) {
-                group.color = color;
-            }
-            group.icon = icon;
-        });
-    }
-
-    /// Puts `tab_id` in a new group with the first colour no group has.
-    pub fn create_tab_group(&self, tab_id: u64) -> Option<u64> {
-        let group_id = {
-            let mut inner = self.inner.borrow_mut();
-            let index = Self::index(&inner, tab_id)?;
-            let used: HashSet<&str> = inner
-                .groups
-                .iter()
-                .map(|group| group.color.as_str())
-                .collect();
-            let color = PALETTE_COLORS
-                .iter()
-                .find(|color| !used.contains(**color))
-                .copied()
-                .unwrap_or(PALETTE_COLORS[inner.groups.len() % PALETTE_COLORS.len()])
-                .to_owned();
-            let group_id = Self::add_group_to(&mut inner, String::new(), Some(color), None, false);
-            Self::move_into_group(&mut inner, index, group_id);
-            Self::keep_worktrees_together(&mut inner, Some(tab_id));
-            group_id
-        };
-        self.publish_workspace();
-        Some(group_id)
-    }
-
-    pub fn add_tab_to_group(&self, tab_id: u64, group_id: u64) {
-        {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            if Self::group_index(&inner, group_id).is_none()
-                || inner.tabs[index].group_id == Some(group_id)
-            {
-                return;
-            }
-            Self::move_into_group(&mut inner, index, group_id);
-            Self::keep_worktrees_together(&mut inner, Some(tab_id));
-        }
-        self.publish_workspace();
-    }
-
-    /// Takes `tab_id` out of its group; it stands right after the group.
-    pub fn remove_tab_from_group(&self, tab_id: u64) {
-        let worktrees = self.worktree_ids(tab_id);
-        {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            let Some(group_id) = inner.tabs[index].group_id else {
-                return;
-            };
-            let mut tab = inner.tabs.remove(index);
-            tab.group_id = None;
-            let last = inner
-                .tabs
-                .iter()
-                .rposition(|item| item.group_id == Some(group_id) && !worktrees.contains(&item.id));
-            let target = last.map_or(0, |last| last + 1);
-            inner.tabs.insert(target, tab);
-            Self::keep_worktrees_together(&mut inner, Some(tab_id));
-        }
-        self.publish_workspace();
-    }
-
-    pub fn rename_tab_group(&self, group_id: u64, name: &str) {
-        let name = normalize_tab_name(name).unwrap_or_default();
-        self.update_group(group_id, |group| group.name = name);
-    }
-
-    /// Collapses or expands `group_id`. Collapsing the active tab's group
-    /// activates the nearest tab outside it; with none, it stays open.
-    pub fn set_tab_group_collapsed(self: &Rc<Self>, group_id: u64, collapsed: bool) {
-        let replacement = {
-            let mut inner = self.inner.borrow_mut();
-            let Some(group_index) = Self::group_index(&inner, group_id) else {
-                return;
-            };
-            if inner.groups[group_index].collapsed == collapsed {
-                return;
-            }
-            let active_index = inner.active_tab_id.and_then(|id| Self::index(&inner, id));
-            if collapsed
-                && let Some(active_index) = active_index
-                && inner.tabs[active_index].group_id == Some(group_id)
-            {
-                let Some(replacement) =
-                    Self::visible_neighbour(&inner, active_index, Some(group_id))
-                else {
-                    return;
-                };
-                inner.groups[group_index].collapsed = true;
-                Some(replacement)
-            } else {
-                inner.groups[group_index].collapsed = collapsed;
-                None
-            }
-        };
-        match replacement {
-            Some(tab_id) => self.activate_tab(tab_id),
-            None => self.publish_workspace(),
-        }
-    }
-
-    /// Dissolves `group_id`; its tabs stay open where they are.
-    pub fn ungroup_tabs(&self, group_id: u64) {
-        {
-            let mut inner = self.inner.borrow_mut();
-            if Self::group_index(&inner, group_id).is_none() {
-                return;
-            }
-            for tab in &mut inner.tabs {
-                if tab.group_id == Some(group_id) {
-                    tab.group_id = None;
-                }
-            }
-            inner.groups.retain(|group| group.id != group_id);
-        }
-        self.publish_workspace();
-    }
-
-    pub async fn close_tabs(self: &Rc<Self>, tab_ids: Vec<u64>) {
-        for tab_id in tab_ids {
-            if self.disposed() {
-                return;
-            }
-            self.close_tab(tab_id).await;
-        }
-    }
-
-    pub async fn close_tab_group(self: &Rc<Self>, group_id: u64) {
-        let members: Vec<u64> = self
-            .inner
-            .borrow()
-            .tabs
-            .iter()
-            .filter(|tab| tab.group_id == Some(group_id))
-            .map(|tab| tab.id)
-            .collect();
-        self.close_tabs(members).await;
-    }
-
-    fn add_group(
-        &self,
-        name: String,
-        color: Option<String>,
-        icon: Option<String>,
-        collapsed: bool,
-    ) -> u64 {
-        Self::add_group_to(&mut self.inner.borrow_mut(), name, color, icon, collapsed)
-    }
-
-    fn add_group_to(
-        inner: &mut Inner,
-        name: String,
-        color: Option<String>,
-        icon: Option<String>,
-        collapsed: bool,
-    ) -> u64 {
-        let id = inner.next_group_id;
-        inner.next_group_id += 1;
-        inner.groups.push(TabGroup {
-            id,
-            name,
-            color: color.unwrap_or_else(|| PALETTE_COLORS[0].to_owned()),
-            icon,
-            collapsed,
-        });
-        id
-    }
-
-    fn group_index(inner: &Inner, group_id: u64) -> Option<usize> {
-        inner.groups.iter().position(|group| group.id == group_id)
-    }
-
-    fn update_group(&self, group_id: u64, update: impl FnOnce(&mut TabGroup)) {
-        {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::group_index(&inner, group_id) else {
-                return;
-            };
-            let mut next = inner.groups[index].clone();
-            update(&mut next);
-            if next == inner.groups[index] {
-                return;
-            }
-            inner.groups[index] = next;
-        }
-        self.publish_workspace();
-    }
-
-    fn move_into_group(inner: &mut Inner, index: usize, group_id: u64) {
-        let state = WorkspaceState {
-            tabs: inner.tabs.clone(),
-            active_tab_id: inner.active_tab_id,
-            groups: inner.groups.clone(),
-        };
-        let worktrees: HashSet<u64> = state
-            .entry_of(Some(inner.tabs[index].id))
-            .iter()
-            .map(|tab| tab.id)
-            .collect();
-        let mut tab = inner.tabs.remove(index);
-        let previous = tab.group_id;
-        let last = inner
-            .tabs
-            .iter()
-            .rposition(|item| item.group_id == Some(group_id) && !worktrees.contains(&item.id));
-        let previous_last = previous.and_then(|previous| {
-            inner
-                .tabs
-                .iter()
-                .rposition(|item| item.group_id == Some(previous) && !worktrees.contains(&item.id))
-        });
-        let target = match (last, previous_last) {
-            (Some(last), _) => last + 1,
-            (None, Some(previous_last)) => previous_last + 1,
-            (None, None) => index,
-        };
-        tab.group_id = Some(group_id);
-        let target = target.min(inner.tabs.len());
-        inner.tabs.insert(target, tab);
-    }
-
-    /// Gathers each group's tabs where its first tab stands, keeping order.
-    fn keep_groups_together(inner: &mut Inner) {
-        let mut placed = HashSet::new();
-        let mut ordered = Vec::with_capacity(inner.tabs.len());
-        for tab in &inner.tabs {
-            match tab.group_id {
-                None => ordered.push(tab.clone()),
-                Some(group) => {
-                    if placed.insert(group) {
-                        ordered.extend(
-                            inner
-                                .tabs
-                                .iter()
-                                .filter(|item| item.group_id == Some(group))
-                                .cloned(),
-                        );
-                    }
-                }
-            }
-        }
-        inner.tabs = ordered;
-    }
-
-    fn worktree_ids(&self, tab_id: u64) -> HashSet<u64> {
-        self.workspace()
-            .entry_of(Some(tab_id))
-            .iter()
-            .map(|tab| tab.id)
-            .collect()
-    }
-
-    /// Gathers the open worktrees of each repository where its leader tab
-    /// stands, or its first tab, in the leader's group.
-    fn keep_worktrees_together(inner: &mut Inner, leader: Option<u64>) {
-        let mut worktrees: HashMap<NativePathIdentity, Vec<u64>> = HashMap::new();
-        for tab in &inner.tabs {
-            if let Some(repository) = tab.repository() {
-                worktrees
-                    .entry(repository.clone())
-                    .or_default()
-                    .push(tab.id);
-            }
-        }
-        if !worktrees.values().any(|tabs| tabs.len() > 1) {
-            return;
-        }
-        let by_id: HashMap<u64, Tab> = inner.tabs.iter().map(|tab| (tab.id, tab.clone())).collect();
-        let mut ordered = Vec::with_capacity(inner.tabs.len());
-        for tab in &inner.tabs {
-            let members = tab
-                .repository()
-                .and_then(|repository| worktrees.get(repository));
-            let Some(members) = members.filter(|members| members.len() >= 2) else {
-                ordered.push(tab.clone());
-                continue;
-            };
-            let anchor = if leader.is_some_and(|leader| members.contains(&leader)) {
-                leader.expect("leader")
-            } else {
-                members[0]
-            };
-            if tab.id != anchor {
-                continue;
-            }
-            let group = tab.group_id;
-            for member in members {
-                let mut member = by_id[member].clone();
-                member.group_id = group;
-                ordered.push(member);
-            }
-        }
-        inner.tabs = ordered;
-    }
-
-    /// Drops groups without tabs and opens the active tab's group.
-    fn settle_groups(inner: &mut Inner) {
-        let used: HashSet<Option<u64>> = inner.tabs.iter().map(|tab| tab.group_id).collect();
-        inner.groups.retain(|group| used.contains(&Some(group.id)));
-        if let Some(active) = inner.active_tab_id.and_then(|id| Self::index(inner, id)) {
-            Self::expand_group_of(inner, active);
-        }
-    }
-
-    fn expand_group_of(inner: &mut Inner, tab_index: usize) {
-        let Some(group_id) = inner.tabs[tab_index].group_id else {
-            return;
-        };
-        if let Some(index) = Self::group_index(inner, group_id)
-            && inner.groups[index].collapsed
-        {
-            inner.groups[index].collapsed = false;
-        }
-    }
-
-    fn hidden(inner: &Inner, tab: &Tab) -> bool {
-        inner
-            .groups
-            .iter()
-            .any(|group| Some(group.id) == tab.group_id && group.collapsed)
-    }
-
-    /// The closest shown tab to `index` outside `except`, looking right first.
-    fn visible_neighbour(inner: &Inner, index: usize, except: Option<u64>) -> Option<u64> {
-        let count = inner.tabs.len() as i64;
-        for distance in 1..count {
-            for candidate in [index as i64 + distance, index as i64 - distance] {
-                if candidate < 0 || candidate >= count {
-                    continue;
-                }
-                let tab = &inner.tabs[candidate as usize];
-                if tab.group_id.is_some() && tab.group_id == except {
-                    continue;
-                }
-                if !Self::hidden(inner, tab) {
-                    return Some(tab.id);
-                }
-            }
-        }
-        None
-    }
-
     /// Closes every tab of the worktree `root` except the one of `source`,
     /// and returns the worktrees it closed.
     pub async fn close_worktree_tabs(
@@ -2156,140 +1683,6 @@ impl WorkspaceService {
             self.drain.borrow_mut().cancel();
         }
         self.publish_workspace();
-    }
-
-    // Navigation and History -------------------------------------------------------
-
-    pub fn update_navigation(&self, tab_id: u64, navigation: Navigation) {
-        {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            if navigation.pane != inner.tabs[index].navigation.pane {
-                inner.opening_panes.remove(&tab_id);
-            }
-            if navigation.pane == Pane::History
-                && let Some(selected) = &navigation.selected_identity
-            {
-                inner.history_selections.insert(tab_id, selected.clone());
-            }
-            inner.tabs[index].navigation = navigation;
-        }
-        self.publish_workspace();
-    }
-
-    /// Reloads the history the active tab shows in place.
-    pub fn reload_shown_history(self: &Rc<Self>) {
-        let Some(tab) = self.active_tab() else { return };
-        if tab.navigation.pane != Pane::History {
-            return;
-        }
-        self.load_history_for_tab(tab.id, false, None);
-    }
-
-    /// Loads the history of `tab_id` and selects its remembered commit or HEAD.
-    pub async fn show_history(self: &Rc<Self>, tab_id: u64) {
-        let Some(tab) = self.tab(tab_id) else { return };
-        let Some(session) = tab.session.clone() else {
-            return;
-        };
-        let reveal = self.take_head_reveal(&tab);
-        if reveal.is_none() && self.history_is_current(&tab, &session) {
-            self.history.restore_detail();
-            return;
-        }
-        match reveal {
-            Some(reveal) => {
-                self.load_history_and_reveal(tab_id, session.identity, reveal)
-                    .await
-            }
-            None => {
-                self.load_history_and_restore_selection(
-                    tab_id,
-                    session.identity,
-                    tab.navigation.selected_identity.clone(),
-                    true,
-                )
-                .await
-            }
-        }
-    }
-
-    /// Filters the history graph of `tab_id` and remembers the filter.
-    pub async fn set_branch_filter(self: &Rc<Self>, tab_id: u64, filter: BranchFilter) {
-        let apply = {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            if inner.tabs[index].navigation.branch_filter == filter {
-                return;
-            }
-            inner.tabs[index].navigation.branch_filter = filter;
-            let active = inner.active_tab_id == Some(tab_id) && inner.tabs[index].session.is_some();
-            active.then(|| Self::shown_filter(&inner, &inner.tabs[index]))
-        };
-        self.publish_workspace();
-        if let Some(shown) = apply {
-            self.history.apply_branch_filter(shown).await;
-        }
-    }
-
-    /// Shows `reference` in the graph of `tab_id` even when the filter leaves
-    /// it out, until another reference or None replaces it.
-    pub async fn reveal_reference(self: &Rc<Self>, tab_id: u64, reference: Option<String>) {
-        let apply = {
-            let mut inner = self.inner.borrow_mut();
-            let Some(index) = Self::index(&inner, tab_id) else {
-                return;
-            };
-            let before = Self::shown_filter(&inner, &inner.tabs[index]);
-            match reference {
-                None => {
-                    inner.revealed_references.remove(&tab_id);
-                }
-                Some(reference) => {
-                    inner.revealed_references.insert(tab_id, reference);
-                }
-            }
-            let shown = Self::shown_filter(&inner, &inner.tabs[index]);
-            (shown != before
-                && inner.active_tab_id == Some(tab_id)
-                && inner.tabs[index].session.is_some())
-            .then_some(shown)
-        };
-        if let Some(shown) = apply {
-            self.history.apply_branch_filter(shown).await;
-        }
-    }
-
-    /// The tab's branch filter plus the reference revealed in it.
-    pub fn shown_branch_filter(&self, tab_id: u64) -> BranchFilter {
-        let inner = self.inner.borrow();
-        Self::index(&inner, tab_id).map_or(BranchFilter::NONE, |index| {
-            Self::shown_filter(&inner, &inner.tabs[index])
-        })
-    }
-
-    fn shown_filter(inner: &Inner, tab: &Tab) -> BranchFilter {
-        let filter = &tab.navigation.branch_filter;
-        match inner.revealed_references.get(&tab.id) {
-            Some(revealed)
-                if !filter.is_empty()
-                    && !filter.contains(revealed)
-                    && filter.len() < crate::history::BRANCH_FILTER_REFERENCES =>
-            {
-                BranchFilter::new(
-                    filter
-                        .references()
-                        .iter()
-                        .cloned()
-                        .chain(std::iter::once(revealed.clone())),
-                )
-            }
-            _ => filter.clone(),
-        }
     }
 
     /// Rescans the active repository for changes made outside the application.
@@ -2659,217 +2052,6 @@ impl WorkspaceService {
         }
     }
 
-    /// `entering` is false for a reload of the history already shown;
-    /// `reveal` names a commit the reloaded history selects and scrolls to.
-    fn load_history_for_tab(self: &Rc<Self>, tab_id: u64, entering: bool, reveal: Option<String>) {
-        let Some(tab) = self.tab(tab_id) else { return };
-        let Some(session) = tab.session.clone() else {
-            return;
-        };
-        let kept = self.take_head_reveal(&tab);
-        let reveal = reveal.or(kept);
-        if entering && reveal.is_none() && self.history_is_current(&tab, &session) {
-            self.history.restore_detail();
-            return;
-        }
-        let this = Rc::clone(self);
-        match reveal {
-            Some(reveal) => rt::spawn_detached(async move {
-                this.load_history_and_reveal(tab_id, session.identity, reveal)
-                    .await
-            }),
-            None => {
-                let selected = tab.navigation.selected_identity.clone();
-                rt::spawn_detached(async move {
-                    this.load_history_and_restore_selection(
-                        tab_id,
-                        session.identity,
-                        selected,
-                        entering,
-                    )
-                    .await
-                })
-            }
-        }
-    }
-
-    /// Remembers the snapshot History of `tab_id` is loaded for now.
-    fn record_history_basis(&self, tab_id: u64) {
-        let snapshot = self
-            .tab(tab_id)
-            .and_then(|tab| tab.session.map(|session| session.snapshot));
-        self.inner.borrow_mut().history_basis = snapshot.map(|snapshot| (tab_id, snapshot));
-    }
-
-    /// Whether History still shows `tab`'s complete graph and nothing it depends on changed
-    /// since it was loaded: switching back to History then reloads nothing, which on a large
-    /// repository rebuilt the graph, the selection and the inspected commit every time.
-    fn history_is_current(&self, tab: &Tab, session: &SessionState) -> bool {
-        let state = self.history.current();
-        if self.history.identity() != Some(session.identity)
-            || state.phase != crate::history::LoadPhase::Complete
-        {
-            return false;
-        }
-        let Some(page) = state.page.as_ref() else {
-            return false;
-        };
-        // A commit chosen elsewhere meanwhile (the sidebar) is selected by a load.
-        if let Some(selected) = &tab.navigation.selected_identity
-            && !page.selected_object_ids.contains(selected)
-        {
-            return false;
-        }
-        let inner = self.inner.borrow();
-        inner
-            .history_basis
-            .as_ref()
-            .is_some_and(|(basis_tab, basis)| {
-                *basis_tab == tab.id && !history_projection_changed(basis, &session.snapshot)
-            })
-    }
-
-    fn take_head_reveal(&self, tab: &Tab) -> Option<String> {
-        let head = tab
-            .session
-            .as_ref()
-            .and_then(|session| session.head_object_id())
-            .map(str::to_owned);
-        self.inner
-            .borrow_mut()
-            .heads
-            .take_reveal(tab.id, head.as_deref())
-    }
-
-    fn tab_shows_history_of(&self, tab_id: u64, identity: SessionIdentity) -> Option<Tab> {
-        let inner = self.inner.borrow();
-        let index = Self::index(&inner, tab_id)?;
-        if inner.active_tab_id != Some(tab_id) {
-            return None;
-        }
-        let tab = &inner.tabs[index];
-        let session = tab.session.as_ref()?;
-        (session.identity.native_id == identity.native_id
-            && session.identity.generation == identity.generation
-            && tab.navigation.pane == Pane::History)
-            .then(|| tab.clone())
-    }
-
-    async fn load_history_and_reveal(
-        self: &Rc<Self>,
-        tab_id: u64,
-        identity: SessionIdentity,
-        object_id: String,
-    ) {
-        self.record_history_basis(tab_id);
-        self.history.load(identity, vec![object_id.clone()]).await;
-        for attempt in 0..3 {
-            let Some(tab) = self.tab_shows_history_of(tab_id, identity) else {
-                return;
-            };
-            if attempt == 0 {
-                let mut navigation = tab.navigation.clone();
-                navigation.selected_identity = Some(object_id.clone());
-                self.update_navigation(tab_id, navigation);
-            } else if tab.navigation.selected_identity.as_ref() != Some(&object_id) {
-                return;
-            }
-            self.history
-                .select(
-                    Some(object_id.clone()),
-                    false,
-                    true,
-                    false,
-                    0,
-                    SelectionOrigin::Graph,
-                )
-                .await;
-            if self
-                .history
-                .current()
-                .page
-                .is_some_and(|page| page.selected_object_ids.contains(&object_id))
-            {
-                return;
-            }
-        }
-    }
-
-    async fn load_history_and_restore_selection(
-        self: &Rc<Self>,
-        tab_id: u64,
-        identity: SessionIdentity,
-        selected: Option<String>,
-        entering: bool,
-    ) {
-        self.record_history_basis(tab_id);
-        let remembered = selected.clone().or_else(|| {
-            entering
-                .then(|| self.inner.borrow().history_selections.get(&tab_id).cloned())
-                .flatten()
-        });
-        self.history
-            .load(identity, remembered.iter().cloned().collect())
-            .await;
-        if self
-            .history
-            .current()
-            .page
-            .is_some_and(|page| !page.selected_object_ids.is_empty())
-        {
-            return;
-        }
-        let mut expected = selected;
-        for use_head in [false, true] {
-            let Some(tab) = self.tab_shows_history_of(tab_id, identity) else {
-                return;
-            };
-            if tab.navigation.selected_identity != expected {
-                return;
-            }
-            let session = tab.session.as_ref().expect("session");
-            let candidate = if use_head {
-                session.head_object_id().map(str::to_owned).or_else(|| {
-                    session
-                        .snapshot
-                        .identity
-                        .as_ref()
-                        .and_then(|identity| identity.head_object_id.clone())
-                })
-            } else {
-                remembered.clone()
-            };
-            let Some(candidate) = candidate else { continue };
-            if use_head && (!entering || Some(&candidate) == remembered.as_ref()) {
-                continue;
-            }
-            if expected.as_ref() != Some(&candidate) {
-                expected = Some(candidate.clone());
-                let mut navigation = tab.navigation.clone();
-                navigation.selected_identity = Some(candidate.clone());
-                self.update_navigation(tab_id, navigation);
-            }
-            self.history
-                .select(
-                    Some(candidate.clone()),
-                    false,
-                    false,
-                    true,
-                    0,
-                    SelectionOrigin::Graph,
-                )
-                .await;
-            if self
-                .history
-                .current()
-                .page
-                .is_some_and(|page| page.selected_object_ids.contains(&candidate))
-            {
-                return;
-            }
-        }
-    }
-
     // Lifecycle ----------------------------------------------------------------------
 
     /// Closes every tab and its session.
@@ -2942,219 +2124,6 @@ impl WorkspaceService {
             }
         }
     }
-
-    // Persistence -------------------------------------------------------------------
-
-    fn navigation_for(&self, identity: Option<&NativePathIdentity>) -> Navigation {
-        let (Some(settings), Some(identity)) = (&self.settings, identity) else {
-            return Navigation::default();
-        };
-        settings.with(|document| {
-            let Some(saved) = document
-                .worktrees
-                .iter()
-                .find(|worktree| &worktree.identity == identity)
-            else {
-                return Navigation::default();
-            };
-            Navigation {
-                pane: Pane::parse(&saved.pane).unwrap_or(Pane::Changes),
-                route: Route::parse(&saved.route).unwrap_or(Route::Repository),
-                selected_identity: saved.anchor.clone(),
-                changes_scroll_offset: saved.changes_scroll_offset as f64,
-                history_scroll_offset: saved.history_scroll_offset as f64,
-                branch_filter: BranchFilter::new(saved.branch_filter.iter().cloned()),
-            }
-        })
-    }
-
-    fn persist(&self) {
-        let Some(settings) = &self.settings else {
-            return;
-        };
-        let inner = self.inner.borrow();
-        let active_identity = inner
-            .active_tab_id
-            .and_then(|id| inner.tabs.iter().find(|tab| tab.id == id))
-            .and_then(|tab| tab.canonical_identity().cloned());
-        let mut identities: Vec<NativePathIdentity> = Vec::new();
-        for tab in &inner.tabs {
-            if let Some(identity) = tab.canonical_identity()
-                && !identities.contains(identity)
-            {
-                identities.push(identity.clone());
-            }
-        }
-        let (mut worktrees, current_groups, current_open, current_active) =
-            settings.with(|document| {
-                (
-                    document.worktrees.clone(),
-                    document.tab_groups.clone(),
-                    document.open_worktrees.clone(),
-                    document.active_worktree.clone(),
-                )
-            });
-        let before = worktrees.clone();
-        for tab in &inner.tabs {
-            let Some(identity) = tab.canonical_identity() else {
-                continue;
-            };
-            let navigation = &tab.navigation;
-            let position = worktrees
-                .iter()
-                .position(|worktree| &worktree.identity == identity);
-            let mut updated = match position {
-                Some(position) => worktrees[position].clone(),
-                None => NativeWorktreeSettings {
-                    identity: identity.clone(),
-                    filter: String::new(),
-                    anchor: None,
-                    pane: "changes".into(),
-                    route: "repository".into(),
-                    changes_scroll_offset: 0,
-                    history_scroll_offset: 0,
-                    draft: gitlama_contract::storage::NativeCommitDraft {
-                        subject: String::new(),
-                        description: String::new(),
-                    },
-                    branch_filter: Vec::new(),
-                },
-            };
-            updated.anchor = navigation.selected_identity.clone();
-            updated.pane = navigation.pane.name().into();
-            updated.route = navigation.route.name().into();
-            updated.changes_scroll_offset =
-                navigation.changes_scroll_offset.round().max(0.0) as u64;
-            updated.history_scroll_offset =
-                navigation.history_scroll_offset.round().max(0.0) as u64;
-            updated.branch_filter = navigation.branch_filter.references().to_vec();
-            match position {
-                Some(position) => worktrees[position] = updated,
-                None => worktrees.push(updated),
-            }
-        }
-        let mut tab_groups = Vec::new();
-        for group in &inner.groups {
-            let members: Vec<NativePathIdentity> = inner
-                .tabs
-                .iter()
-                .filter(|tab| tab.group_id == Some(group.id))
-                .filter_map(|tab| tab.canonical_identity().cloned())
-                .collect();
-            if members.is_empty() {
-                continue;
-            }
-            tab_groups.push(NativeTabGroup {
-                name: group.name.clone(),
-                color: group.color.clone(),
-                icon: group.icon.clone(),
-                collapsed: group.collapsed,
-                members,
-            });
-        }
-        if worktrees == before
-            && identities == current_open
-            && tab_groups == current_groups
-            && active_identity == current_active
-        {
-            return;
-        }
-        drop(inner);
-        let _ = settings.update(|document| {
-            document.worktrees = worktrees;
-            document.open_worktrees = identities;
-            document.tab_groups = tab_groups;
-            document.active_worktree = active_identity;
-        });
-    }
-
-    /// Puts a loaded repository first among the recent ones.
-    fn record_recent(&self, snapshot: &NativeRepositorySnapshot) {
-        let Some(settings) = &self.settings else {
-            return;
-        };
-        if snapshot.phase != NativeRepositoryPhase::Ready {
-            return;
-        }
-        let Some(identity) = snapshot
-            .identity
-            .as_ref()
-            .map(|identity| identity.worktree_root.clone())
-        else {
-            return;
-        };
-        if settings.with(|document| document.recent_repositories.first() == Some(&identity)) {
-            return;
-        }
-        let _ = settings.update(|document| {
-            let mut recents = vec![identity.clone()];
-            recents.extend(
-                document
-                    .recent_repositories
-                    .iter()
-                    .filter(|recent| **recent != identity)
-                    .cloned(),
-            );
-            recents.truncate(100);
-            document.recent_repositories = recents;
-        });
-    }
-}
-
-fn staged_entry_count(status: Option<&NativeRepositoryStatus>) -> usize {
-    status.map_or(0, |status| {
-        status
-            .entries
-            .iter()
-            .filter(|entry| entry.index != gitlama_contract::dto::NativeChangeKind::Unmodified)
-            .count()
-    })
-}
-
-/// Whether what History shows (HEAD, WIP state, file counts, references)
-/// changed between two snapshots.
-fn history_projection_changed(
-    previous: &NativeRepositorySnapshot,
-    next: &NativeRepositorySnapshot,
-) -> bool {
-    let old = previous.status.as_ref();
-    let new = next.status.as_ref();
-    if old.and_then(|s| s.head_object_id.as_ref()) != new.and_then(|s| s.head_object_id.as_ref())
-        || old.map(|s| s.working_tree) != new.map(|s| s.working_tree)
-        || old.map(|s| s.entries.len()) != new.map(|s| s.entries.len())
-        || staged_entry_count(old) != staged_entry_count(new)
-        || old.and_then(|s| s.branch_name.as_ref()) != new.and_then(|s| s.branch_name.as_ref())
-    {
-        return true;
-    }
-    let (old, new) = (&previous.refs, &next.refs);
-    let branches = old.branches.len() == new.branches.len()
-        && old.branches.iter().zip(&new.branches).all(|(left, right)| {
-            left.name == right.name && left.target == right.target && left.head == right.head
-        });
-    let remotes = old.remotes.len() == new.remotes.len()
-        && old.remotes.iter().zip(&new.remotes).all(|(left, right)| {
-            left.name == right.name
-                && left.branches.len() == right.branches.len()
-                && left
-                    .branches
-                    .iter()
-                    .zip(&right.branches)
-                    .all(|(a, b)| a.name == b.name && a.target == b.target)
-        });
-    let tags = old.tags.len() == new.tags.len()
-        && old
-            .tags
-            .iter()
-            .zip(&new.tags)
-            .all(|(left, right)| left.name == right.name && left.target == right.target);
-    let stashes = old.stashes.len() == new.stashes.len()
-        && old.stashes.iter().zip(&new.stashes).all(|(left, right)| {
-            left.selector == right.selector
-                && left.object_id == right.object_id
-                && left.subject == right.subject
-        });
-    !(branches && remotes && tags && stashes)
 }
 
 #[cfg(test)]
@@ -3263,10 +2232,7 @@ mod tests {
         result.borrow_mut().take().unwrap()
     }
 
-    #[test]
-    fn opening_an_open_repository_activates_its_tab_without_a_second_session() {
-        let runtime = rt::Runtime::install();
-        let root = repository();
+    fn test_workspace() -> (Rc<WorkspaceService>, Rc<Cell<u32>>) {
         let calls: Rc<dyn SessionCalls> = Rc::new(LocalCalls);
         let notifier = Notifier::new();
         let opens = Rc::new(Cell::new(0));
@@ -3283,6 +2249,74 @@ mod tests {
             Rc::new(NoRemotes),
             notifier,
         );
+        (workspace, opens)
+    }
+
+    #[test]
+    fn strip_preserves_activation_and_distinguishes_remote_accounts() {
+        let runtime = rt::Runtime::install();
+        let root = repository();
+        git(&root, &["worktree", "add", "--quiet", "--detach", "linked"]);
+        let (workspace, _) = test_workspace();
+        for path in [root.clone(), root.join("linked")] {
+            let service = Rc::clone(&workspace);
+            run(&runtime, async move {
+                service.open(path.to_string_lossy().into_owned()).await
+            })
+            .unwrap();
+        }
+        let state = workspace.workspace();
+        let [main, linked] = state.tabs.as_slice() else {
+            panic!("two worktrees")
+        };
+        let project = || {
+            workspace
+                .project_strip(|tab, entry, target| (tab.id, entry, target), |_| ())
+                .0
+        };
+        assert_eq!(
+            project(),
+            [
+                (main.id, main.id, linked.id),
+                (linked.id, main.id, linked.id)
+            ]
+        );
+        workspace.move_worktree_tab(linked.id, 0);
+        let chooser = workspace.add_repository_chooser();
+        assert_eq!(
+            project(),
+            [
+                (linked.id, main.id, linked.id),
+                (main.id, main.id, linked.id),
+                (chooser, chooser, chooser)
+            ]
+        );
+        let group = workspace.create_tab_group(main.id).unwrap();
+        assert_eq!(workspace.tab(linked.id).unwrap().group_id, Some(group));
+        workspace.remove_tab_from_group(linked.id);
+        assert!(workspace.workspace().groups.is_empty());
+
+        let mut tabs = state.tabs;
+        for (tab, uid) in tabs.iter_mut().zip(["1000", "1001"]) {
+            let snapshot = Rc::make_mut(&mut tab.session.as_mut().unwrap().snapshot);
+            snapshot.identity.as_mut().unwrap().common_git_dir.remote =
+                Some(NativeRemoteAuthority {
+                    profile_id: "same-profile".into(),
+                    store_id: "same-store".into(),
+                    account_uid: uid.into(),
+                });
+        }
+        let ids = TabStrip::default().project(&tabs, None, |_, entry, _| entry);
+        assert_ne!(ids[0], ids[1]);
+        run(&runtime, async move { workspace.close().await });
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn opening_an_open_repository_activates_its_tab_without_a_second_session() {
+        let runtime = rt::Runtime::install();
+        let root = repository();
+        let (workspace, opens) = test_workspace();
         let path = root.to_string_lossy().into_owned();
         let first = run(&runtime, {
             let workspace = Rc::clone(&workspace);

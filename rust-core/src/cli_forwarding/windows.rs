@@ -7,17 +7,17 @@
 
 #![allow(unsafe_code)]
 
+use super::admission::ReplayGuard;
 use super::protocol::{
     read_request, read_response, write_request, write_response, ForwardAction, ForwardRequest,
-    ForwardResponse, ProtocolError, ResponseCode, MAX_FRAME_LEN, NONCE_LEN, TOKEN_LEN,
+    ForwardResponse, ProtocolError, MAX_FRAME_LEN, NONCE_LEN, TOKEN_LEN,
 };
-use std::collections::{BTreeSet, VecDeque};
 use std::ffi::c_void;
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use windows::core::{Error as WindowsError, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
@@ -56,7 +56,6 @@ use windows::Win32::System::Threading::{
 const PIPE_BUFFER_BYTES: u32 = 64 * 1024;
 const MAX_CLIENTS: usize = 4;
 const PIPE_MAX_INSTANCES: u32 = 5;
-const MAX_REPLAY_NONCES: usize = 1024;
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
 // The application handler can use its full two-second response allowance.
 // Leave time for the client's ten-second deadline and its response acknowledgement.
@@ -192,36 +191,6 @@ fn trace(stage: &'static str, error: IpcError) -> IpcError {
     error
 }
 
-#[derive(Default)]
-struct ReplayState {
-    ordered: VecDeque<[u8; NONCE_LEN]>,
-    seen: BTreeSet<[u8; NONCE_LEN]>,
-}
-
-#[derive(Default)]
-struct ReplayGuard {
-    state: Mutex<ReplayState>,
-}
-
-impl ReplayGuard {
-    fn accept(&self, nonce: [u8; NONCE_LEN]) -> bool {
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if !state.seen.insert(nonce) {
-            return false;
-        }
-        state.ordered.push_back(nonce);
-        if state.ordered.len() > MAX_REPLAY_NONCES {
-            if let Some(expired) = state.ordered.pop_front() {
-                state.seen.remove(&expired);
-            }
-        }
-        true
-    }
-}
-
 pub struct ForwardingServer {
     cancellation: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
@@ -314,19 +283,7 @@ fn serve_connection(
     // Verify the peer after the bounded read and before inspecting or handling its request.
     verify_client_sid(&stream, &stream.owner_sid)
         .map_err(|error| trace("server_verify_client", error))?;
-    let response = if !constant_time_eq(&request.token, token) {
-        ForwardResponse::Rejected {
-            code: ResponseCode::Authentication,
-            detail: "authentication_failed".to_owned(),
-        }
-    } else if !replay.accept(request.nonce) {
-        ForwardResponse::Rejected {
-            code: ResponseCode::Replay,
-            detail: "replay_rejected".to_owned(),
-        }
-    } else {
-        handler(request.action)
-    };
+    let response = replay.dispatch(request, token, handler.as_ref());
     let mut encoded = Vec::new();
     write_response(&mut encoded, &response)
         .map_err(|error| trace("server_encode_response", error.into()))?;
@@ -851,15 +808,6 @@ fn check_deadline(cancellation: &AtomicBool, deadline: Instant) -> Result<(), Ip
     }
 }
 
-fn constant_time_eq(left: &[u8; TOKEN_LEN], right: &[u8; TOKEN_LEN]) -> bool {
-    left.iter()
-        .zip(right)
-        .fold(0_u8, |difference, (left, right)| {
-            difference | (left ^ right)
-        })
-        == 0
-}
-
 fn wide(value: &str) -> Vec<u16> {
     std::ffi::OsStr::new(value)
         .encode_wide()
@@ -883,6 +831,7 @@ fn win_error(error: WindowsError) -> IpcError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli_forwarding::protocol::ResponseCode;
 
     #[test]
     fn credential_persistence_honours_the_session_capability() {

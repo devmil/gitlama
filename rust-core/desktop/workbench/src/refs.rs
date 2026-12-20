@@ -471,10 +471,8 @@ impl RefService {
         } else {
             "refMutationFailed"
         };
-        self.notices.status(
-            "operationFailureWithReason",
-            json!({"operation": {"l10n": operation}, "reason": {"l10n": crate::changes::failure_reason_key(code)}}),
-        );
+        self.notices
+            .failure_status(operation, crate::notices::failure_reason_key(code));
     }
 
     /// Renames the branch `initial_name` (the current one by default) and

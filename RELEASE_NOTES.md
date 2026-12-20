@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+- Repositories with identical folder names and paths on different remote accounts now stay separate in the tab strip.
+
 ## [1.0.0-beta.10] - 2026-12-15
 
 - Resizing the window is smoother, especially with History and a diff open: GitLama does much less work for each new window size, so the content keeps up better with the window edge.

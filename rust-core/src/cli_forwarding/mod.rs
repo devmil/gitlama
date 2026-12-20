@@ -1,6 +1,8 @@
 //! Authenticated process-local CLI forwarding and single-instance ownership.
 pub use gitlama_contract::cli_forwarding::*;
 
+#[cfg(any(unix, windows))]
+mod admission;
 pub mod protocol;
 #[cfg(unix)]
 mod unix;

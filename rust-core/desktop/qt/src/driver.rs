@@ -653,23 +653,21 @@ impl Driver {
             services
                 .entry
                 .follow_session(services.workspace.current().as_ref());
-            let (tabs, active, groups) = services.workspace.with_tabs(|tabs, active, groups| {
-                (
-                    Value::Array(
-                        tabs.iter()
-                            .map(|tab| {
-                                projection::tab(
-                                    tab,
-                                    &services.appearances,
-                                    services.workspace.is_remote_tab_stale(tab),
-                                )
-                            })
-                            .collect(),
-                    ),
-                    active.map_or(-1, |id| id as i64),
-                    Value::Array(groups.iter().map(projection::group).collect()),
-                )
-            });
+            let (tabs, active, groups) = services.workspace.project_strip(
+                |tab, entry_id, representative| {
+                    projection::tab(
+                        tab,
+                        entry_id,
+                        representative,
+                        &services.appearances,
+                        services.workspace.is_remote_tab_stale(tab),
+                    )
+                },
+                projection::group,
+            );
+            let tabs = Value::Array(tabs);
+            let active = active.map_or(-1, |id| id as i64);
+            let groups = Value::Array(groups);
             let mut entry = projection::entry(services.entry.current());
             entry["clone"] = services.entry.clones.current().map_or(Value::Null, |clone| {
                 serde_json::json!({

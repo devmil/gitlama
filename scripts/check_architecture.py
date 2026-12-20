@@ -155,9 +155,16 @@ for forbidden in ('TcpListener', 'TcpStream'):
 serve_connection = windows_forwarding.split('fn serve_connection(', 1)[-1].split('\nfn ', 1)[0]
 read_index = serve_connection.find('read_request_cancellable(&mut stream')
 verify_index = serve_connection.find('verify_client_sid(&stream')
-handle_index = serve_connection.find('handler(request.action)')
+handle_index = serve_connection.find('replay.dispatch(request,')
 if not (0 <= read_index < verify_index < handle_index):
     errors.append('Windows CLI forwarding must read the request before peer impersonation and verify before dispatch')
+
+admission = rust_code(CORE_SRC / 'cli_forwarding/admission.rs')
+auth_index = admission.find('constant_time_eq(&request.token, token)')
+nonce_index = admission.find('self.accept(request.nonce)')
+dispatch_index = admission.find('handler(request.action)')
+if not (0 <= auth_index < nonce_index < dispatch_index):
+    errors.append('CLI forwarding must authenticate before replay checks and dispatch')
 
 clone_boundary = (root / 'rust-core/application/src/credentials.rs').read_text(encoding="utf-8")
 for contract in (

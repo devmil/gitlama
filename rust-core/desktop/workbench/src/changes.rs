@@ -1158,10 +1158,7 @@ impl ChangesService {
             self.notices.error(key, Value::Null);
             return;
         }
-        self.notices.error(
-            "operationFailureWithReason",
-            json!({"operation": {"l10n": operation}, "reason": {"l10n": failure_reason_key(code)}}),
-        );
+        self.notices.operation_error(operation, code);
     }
 
     /// Reviews every part of the selection before cleaning new files and
@@ -1485,26 +1482,6 @@ pub fn staging_failure_key(code: NativeStagingFailureCode) -> &'static str {
             "operationFailureInvalidRequest"
         }
         NativeStagingFailureCode::RepositoryUnavailable => "stagingFailed",
-    }
-}
-
-/// The reason part of a session failure message (operationFailureReason).
-pub fn failure_reason_key(code: FailureCode) -> &'static str {
-    match code {
-        FailureCode::Canceled => "operationFailureCanceled",
-        FailureCode::TooLarge => "operationFailureLimit",
-        FailureCode::TimedOut => "operationFailureTimeout",
-        FailureCode::PermissionDenied => "repositoryPermissionDenied",
-        FailureCode::MissingGit => "gitUnavailable",
-        FailureCode::MissingObject => "operationFailureMissingObject",
-        FailureCode::InvalidOptions | FailureCode::InvalidOutput => {
-            "operationFailureInvalidRequest"
-        }
-        FailureCode::Capacity => "operationFailureBusy",
-        FailureCode::RemoteDisconnected => "remoteCommandDisconnected",
-        FailureCode::RemoteNotOffered => "remoteCommandUnsupported",
-        FailureCode::RemoteWriteNotPermitted => "remoteCommandWritesUnavailable",
-        _ => "operationFailureRead",
     }
 }
 

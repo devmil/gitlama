@@ -100,6 +100,14 @@ archives, diff renderers) are services over the sessions the workspace hands the
 Commands are evaluated and dispatched in one place (`commands.rs` with the QML `Commands`
 and `CommandMenus` catalogues), from service-published context, never from mounted views.
 
+Within the workbench, `workspace/groups.rs` maintains tab order and group visibility.
+`workspace/strip.rs` groups adjacent worktrees by full common Git directory identity,
+including the remote authority. A strip entry can outlive its original tab. Qt projects
+both its stable `entryId` and the live `representativeId` used for activation and menus.
+QML owns labels and maps drag positions to tab indices. `workspace/navigation.rs`
+coordinates history loads and selection restoration, and `workspace/persistence.rs`
+maps the workspace to settings. These modules share one window's workspace state.
+
 `HistoryService` owns the graph: topology, selection, queries, branch filters, search and
 reflog. It announces each selected commit or comparison and never reads a commit's diff.
 `InspectorService` owns what the Detail pane shows: one location (target, scope, focus

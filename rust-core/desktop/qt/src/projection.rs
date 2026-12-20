@@ -68,6 +68,8 @@ pub fn mark(
 
 pub fn tab(
     tab: &Tab,
+    entry_id: u64,
+    representative: u64,
     appearances: &std::rc::Rc<gitlama_workbench::appearances::AppearanceService>,
     remote_stale: bool,
 ) -> Value {
@@ -91,10 +93,8 @@ pub fn tab(
         "remoteProfile": remote_profile,
         "remoteStale": remote_stale,
         "path": tab.canonical_identity().map(display_path),
-        "repositoryKey": tab.repository().map(|identity| match &identity.remote {
-            Some(remote) => format!("{}::{}", remote.profile_id, display_path(identity)),
-            None => display_path(identity),
-        }),
+        "entryId": entry_id,
+        "representativeId": representative,
         "mainWorktree": tab.is_main_worktree(),
         "loading": snapshot.is_some_and(|snapshot| snapshot.phase == NativeRepositoryPhase::Loading),
         "branch": status.and_then(|status| status.branch_name.as_ref()).map(|name| String::from_utf8_lossy(name).into_owned()),
