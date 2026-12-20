@@ -15,11 +15,6 @@ Column {
     readonly property var groups: workspace ? workspace.groups : []
     readonly property var activeTabId: workspace ? workspace.activeTabId : -1
 
-    /// The strip id of each repository with several open worktrees: a tab's
-    /// id it held, kept while the entry stands.
-    property var _entryIds: ({})
-    /// The worktree each such repository showed last.
-    property var _lastActive: ({})
     /// The strip's entries by strip id: [tab, ...].
     property var entries: ({})
     property var stripTabs: []
@@ -72,62 +67,24 @@ Column {
         return label(tab)
     }
 
-    /// The tab entries: the tabs of one repository's worktrees stand side by
-    /// side and form one entry.
-    function tabEntries() {
-        const result = []
-        for (const tab of tabs) {
-            const last = result.length > 0 ? result[result.length - 1] : null
-            if (tab.repositoryKey && last && last[last.length - 1].repositoryKey === tab.repositoryKey)
-                last.push(tab)
-            else
-                result.push([tab])
-        }
-        return result
-    }
-
     function _representative(entry) {
-        const last = _lastActive[entry[0].repositoryKey]
-        return entry.find(tab => tab.id === activeTabId) ?? entry.find(tab => tab.id === last)
-            ?? entry.find(tab => tab.mainWorktree) ?? entry[0]
+        return entry.find(tab => tab.id === entry[0].representativeId)
     }
 
     function _rebuild() {
         const result = {}
         const order = []
-        const repositories = {}
-        const entryIds = Object.assign({}, _entryIds)
-        const lastActive = Object.assign({}, _lastActive)
-        for (const entry of tabEntries()) {
-            const repository = entry[0].repositoryKey
-            if (entry.length < 2 || !repository) {
-                result[entry[0].id] = entry
-                order.push(entry[0].id)
-                continue
+        for (const tab of tabs) {
+            if (!result[tab.entryId]) {
+                result[tab.entryId] = []
+                order.push(tab.entryId)
             }
-            repositories[repository] = true
-            const members = entry.map(tab => tab.id)
-            let id = entryIds[repository]
-            if (id === undefined || (members.indexOf(id) < 0 && tabs.some(tab => tab.id === id)))
-                id = entry[0].id
-            entryIds[repository] = id
-            result[id] = entry
-            order.push(id)
-            if (members.indexOf(activeTabId) >= 0)
-                lastActive[repository] = activeTabId
+            result[tab.entryId].push(tab)
         }
-        for (const key in entryIds)
-            if (!repositories[key])
-                delete entryIds[key]
-        for (const key in lastActive)
-            if (!repositories[key])
-                delete lastActive[key]
-        _entryIds = entryIds
-        _lastActive = lastActive
         entries = result
         stripTabs = order.map(id => result[id].length > 1 ? _repositoryTab(id, result[id]) : _tab(result[id][0]))
         const active = tabById(activeTabId)
-        const entryOfActive = Object.values(result).find(entry => entry.some(tab => tab.id === activeTabId)) ?? []
+        const entryOfActive = active ? result[active.entryId] : []
         worktrees = active && entryOfActive.length > 1 ? entryOfActive : []
     }
 
@@ -209,10 +166,7 @@ Column {
     }
 
     function _entryIdOf(tabId) {
-        for (const key in entries)
-            if (entries[key].some(tab => tab.id === tabId))
-                return Number(key)
-        return null
+        return tabById(tabId)?.entryId ?? null
     }
 
     /// The tab `index` among the strip's other entries stands for, as an
