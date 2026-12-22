@@ -243,5 +243,51 @@ Item {
             compare(find.view.searchMatches.length, 0)
             compare(find.view.currentSearch, -1)
         }
+
+        Component {
+            id: resizeDiffHarness
+            DiffView {
+                width: 640
+                height: 320
+                showMinimap: true
+                model: ListModel {
+                    id: resizeRows
+                    function count() { return resizeRows.count }
+                    function setLatin1() {}
+                    function setPalette() {}
+                    function demandSyntax() {}
+                    function soleRename() { return null }
+                    function hunkHeaderFor() { return null }
+                    function changeMap(buckets) {
+                        const out = []
+                        for (let i = 0; i < buckets; ++i)
+                            out.push(i % 4 === 0 ? 1 : 0)
+                        return out
+                    }
+                    ListElement {
+                        stableId: "l1"; kind: "addition"; loading: false
+                        oldLine: 0; newLine: 1; text: "let x = 1;"
+                        runsOld: []; runsNew: []; marks: []
+                        fileKind: ""; oldPath: ""; newPath: ""
+                        invalid: false; hunkRange: ""; hunkText: ""
+                    }
+                }
+            }
+        }
+
+        function test_resize_holds_layout_width_and_minimap_height_then_settles() {
+            const view = createTemporaryObject(resizeDiffHarness, root)
+            verify(view !== null)
+            const minimap = findChild(view, "diff-minimap")
+            verify(minimap !== null)
+            tryVerify(() => minimap.paintedHeight === 320, 500)
+
+            // Resize both dimensions: paintedHeight stays held while resizing,
+            // then settles to the new height after resizeSettleDebounce.
+            view.width = 480
+            view.height = 220
+            compare(minimap.paintedHeight, 320)
+            tryVerify(() => minimap.paintedHeight === 220, GitLamaLayout.resizeSettleDebounce + 400)
+        }
     }
 }

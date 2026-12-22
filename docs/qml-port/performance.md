@@ -54,6 +54,53 @@ unavailable at `perf_event_paranoid=2`, and `ptrace_scope=1` forbids attaching) 
 fifo:...` records only the interesting window). `qmlprofiler` needs QML
 debugging compiled in and was not used.
 
+## Findings (2026-12-22): hidden `ImageDiffView` canvases, minimap `Canvas`, and per-pixel row relayout
+
+Measured on Hyprland 0.57.2, Qt 6.12.1, Mesa, a headless `3840x2160@120` output at
+scale `1.5`, the GitLama repository with History and a commit diff open (and Changes
+mounted when the worktree had edits).
+
+- **Hidden image-diff checkerboards.** `ImageDiffView` was eagerly instantiated in
+  both `WorkingDiffPane` and `InspectorView` even for text diffs, keeping four
+  `306×470` / `612×470` checkerboard `Canvas`es alive whose `onWidthChanged` /
+  `onHeightChanged` handlers called `requestPaint()` on every resize step even while
+  `visible: false`. Each step re-flushed `QQuickContext2D` through
+  `QRasterPaintEngine::fillRect` (~9,000 `fillRect` calls across the four canvases,
+  up to 40% of GUI-thread CPU) and scheduled an extra frame on width-only resizes.
+  `ImageDiffView` is now lazy-loaded via `Loader` only when an image diff is active,
+  and its internal checkerboard `Canvas` is itself lazy-loaded and guarded by
+  `visible`.
+- **Spellcheck `Canvas`.** Vendored Meridian `07d9a48` (`meridian_ui #17`)
+  lazy-loads `MeridianSpellCheck`'s underline `Canvas` behind a `Loader` active
+  only when spellchecking is active and at least one misspelling is present, so
+  disabled or clean text fields (such as search inputs) no longer allocate or
+  repaint an empty `Canvas` during resizes.
+- **Minimap `Canvas` and tag `Canvas`.** `DiffView`'s `minimapCanvas` previously
+  bound `anchors.fill: parent` without decoupling geometry, so `QQuickCanvasItem`
+  re-flushed on every height step. It now keeps its painted dimensions during resize,
+  stretches on the GPU via `transform: Scale`, merges adjacent same-color buckets,
+  and repaints crisply `120 ms` (`GitLamaLayout.resizeSettleDebounce`) after resize
+  pauses. `RefChip` lazy-loads its tag `Canvas` so branch chips do not instantiate
+  one.
+- **Row scissor nodes and per-pixel width relayout.** `HistoryRow` and `DiffView`
+  replaced unconditional `clip: true` with conditional clipping (removing ~100
+  `QSGClipNode` batch breaks) and hold inner row `layoutWidth` for `120 ms` during
+  active resize so elided labels do not re-shape on every configure pixel.
+- **Result.** Alternating A/B runs (`GITLAMA_QML_DIR`, `1600×1000 ↔ 1200×720`, two
+  cycles each, above `compactBreakpoint`):
+
+  | Resize | Before: WL med / p90 | After: WL med / p90 | Before: GUI CPU/size | After: GUI CPU/size |
+  | --- | --- | --- | --- | --- |
+  | Diagonal | 16.5–17.0 / 21.6–21.8 ms | 4.6 / 5.3–5.5 ms | 17.0–17.3 ms | 6.1–6.5 ms |
+  | Width-only | 18.1–18.7 / 21.5–21.7 ms | 2.6–3.6 / 3.6–4.0 ms | 18.4–18.7 ms | 4.2–5.2 ms |
+
+  Width-only resizes dropped from `2.0×` presented frames per size (`111–112` for
+  `55–56` sizes) to `1.01×` (`78` for `77` sizes). In the compiled `dev-opt` build
+  (`1500×940 ↔ 900×600`, 3 cycles on 4K@1.5), GUI CPU fell from `1420 ms` (87%,
+  `13.0 ms/size`) to `810 ms` (44%, `6.8 ms/size`), `polish` fell from `145–628 ms`
+  to `0 ms`, `sync` from `53 ms` to `0 ms`, `render` from `182 ms` to `20 ms`, and
+  `QRasterPaintEngine` disappeared from `perf`.
+
 ## Findings (2026-12-15): empty labels observing the viewport
 
 Measured on Hyprland 0.57.2, Qt 6.12.1, Mesa, a headless 1920x1200@1.25 output,

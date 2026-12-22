@@ -51,6 +51,7 @@
 
 ## Unreleased Beta
 
+- Resizing the window is noticeably smoother, especially on high-DPI displays and with both History and Changes or a diff open: GitLama no longer repaints hidden image-diff checkerboards or re-lays out every commit and diff row on every pixel while you drag the window edge.
 - Repositories with identical folder names and paths on different remote accounts now stay separate in the tab strip.
 
 ## [1.0.0-beta.10] - 2026-12-15

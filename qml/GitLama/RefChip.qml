@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Meridian
 
@@ -57,25 +58,29 @@ Item {
         border.width: chip.outlined ? 1 : 0
         border.color: Theme.colors.lineStrong
     }
-    // A tag's notched plate.
-    Canvas {
+    // A tag's notched plate; only tag chips instantiate a Canvas.
+    Loader {
         anchors.fill: parent
-        visible: chip.kind === "tag"
-        property color color: chip.fill
-        onColorChanged: requestPaint()
-        onWidthChanged: requestPaint()
-        onPaint: {
-            const context = getContext("2d")
-            context.reset()
-            context.fillStyle = color
-            context.beginPath()
-            context.moveTo(GitLamaLayout.tagNotch, 0)
-            context.lineTo(width, 0)
-            context.lineTo(width, height)
-            context.lineTo(GitLamaLayout.tagNotch, height)
-            context.lineTo(0, height / 2)
-            context.closePath()
-            context.fill()
+        active: chip.kind === "tag"
+        visible: active
+        sourceComponent: Canvas {
+            anchors.fill: parent
+            property color color: chip.fill
+            onColorChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onPaint: {
+                const context = getContext("2d")
+                context.reset()
+                context.fillStyle = color
+                context.beginPath()
+                context.moveTo(GitLamaLayout.tagNotch, 0)
+                context.lineTo(width, 0)
+                context.lineTo(width, height)
+                context.lineTo(GitLamaLayout.tagNotch, height)
+                context.lineTo(0, height / 2)
+                context.closePath()
+                context.fill()
+            }
         }
     }
 

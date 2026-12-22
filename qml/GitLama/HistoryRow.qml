@@ -328,7 +328,7 @@ Item {
         width: entry.contentAvailable
         height: parent.height
         spacing: Theme.space.s2
-        clip: true
+        clip: implicitWidth > width
         opacity: entry.textOpacity
 
         Loader {
@@ -476,7 +476,7 @@ Item {
         Item {
             width: entry.hashWidth
             height: parent.height
-            clip: true
+            clip: entry.copied
             MeridianText {
                 visible: !entry.copied
                 anchors.verticalCenter: parent.verticalCenter

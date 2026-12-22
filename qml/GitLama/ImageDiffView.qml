@@ -197,27 +197,34 @@ Item {
                 iconName: side.image === null ? "" : "circle-alert"
                 title: side.image === null ? L10n.t("diffImageMissing") : L10n.t("diffImageDecodeFailed")
             }
-            // A checkerboard shows through transparent pixels.
-            Canvas {
-                visible: side.image !== null && side.image.failed !== true
+            // A checkerboard shows through transparent pixels; only instantiated
+            // when this side has a decoded image, and only painted while visible.
+            Loader {
+                active: side.image !== null && side.image.failed !== true
+                visible: active
                 anchors.fill: parent
-                onPaint: {
-                    const context = getContext("2d")
-                    context.fillStyle = String(Theme.colors.pane)
-                    context.fillRect(0, 0, width, height)
-                    context.fillStyle = String(Theme.colors.paneAlt)
-                    for (let y = 0; y < height; y += 8)
-                        for (let x = (Math.floor(y / 8) % 2 === 0 ? 0 : 8); x < width; x += 16)
-                            context.fillRect(x, y, 8, 8)
-                }
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                Image {
+                sourceComponent: Canvas {
+                    id: checker
                     anchors.fill: parent
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    asynchronous: true
-                    source: side.image && side.image.url ? side.image.url : ""
+                    onPaint: {
+                        const context = getContext("2d")
+                        context.fillStyle = String(Theme.colors.pane)
+                        context.fillRect(0, 0, width, height)
+                        context.fillStyle = String(Theme.colors.paneAlt)
+                        for (let y = 0; y < height; y += 8)
+                            for (let x = (Math.floor(y / 8) % 2 === 0 ? 0 : 8); x < width; x += 16)
+                                context.fillRect(x, y, 8, 8)
+                    }
+                    onWidthChanged: if (visible) requestPaint()
+                    onHeightChanged: if (visible) requestPaint()
+                    onVisibleChanged: if (visible) requestPaint()
+                    Image {
+                        anchors.fill: parent
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        asynchronous: true
+                        source: side.image && side.image.url ? side.image.url : ""
+                    }
                 }
             }
         }

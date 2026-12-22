@@ -945,13 +945,14 @@ Rectangle {
                             anchors.bottom: parent.bottom
                             width: parent.width
                         }
-                        // An image change shows its images instead of the diff rows.
-                        ImageDiffView {
+                        // An image change shows its images instead of the diff rows; lazy-loaded
+                        // so its checkerboard Canvases do not exist or repaint during text-diff resizes.
+                        Loader {
                             id: commitImage
-                            visible: commitDiff.visible && row !== null
+                            property var row: null
+                            active: commitDiff.visible && row !== null
+                            visible: active
                             anchors.fill: commitDiff
-                            source: inspector.bridge
-                            load: row => inspector.bridge.loadImageDiff(row.key, row.oldPath, row.newPath)
                             function refresh() {
                                 const next = inspector.diffModel ? inspector.diffModel.imageRow() : null
                                 if (JSON.stringify(next) !== JSON.stringify(row))
@@ -963,6 +964,11 @@ Rectangle {
                                 function onDataChanged() { commitImage.refresh() }
                                 function onModelReset() { commitImage.refresh() }
                                 function onReplaced() { commitImage.refresh() }
+                            }
+                            sourceComponent: ImageDiffView {
+                                row: commitImage.row
+                                source: inspector.bridge
+                                load: row => inspector.bridge.loadImageDiff(row.key, row.oldPath, row.newPath)
                             }
                         }
                         // The renderer's progress or why it fell back to the built-in diff.
