@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.11] - 2026-12-22
+
 - Eliminate hidden `Canvas` rasterization and per-pixel row relayout during window resizes. `ImageDiffView` is now lazy-loaded in `WorkingDiffPane` and `InspectorView` (and its checkerboard `Canvas` only instantiates and paints while visible), stopping four hidden checkerboard `Canvas`es from executing thousands of `QRasterPaintEngine::fillRect` calls on every resize step (~40% of GUI CPU when Changes was mounted). Meridian `07d9a48` (`meridian_ui #17`) also lazy-loads `MeridianSpellCheck`'s underline `Canvas` so disabled or clean text fields no longer allocate or repaint an empty `Canvas` while resizing. `DiffView`'s minimap `Canvas` keeps its painted size and stretches on the GPU via `Scale` during resize, merges adjacent same-color buckets, and settles after `GitLamaLayout.resizeSettleDebounce` (120 ms); `RefChip` lazy-loads its tag `Canvas`; `HistoryRow` and `DiffView` drop unconditional `clip: true` scissor nodes; and `HistoryPane` and `DiffView` hold inner row widths for 120 ms while resizing so elided labels do not re-shape on every configure step. On a 4K (`3840x2160@120`, scale `1.5`) headless Hyprland output, alternating A/B resizes (`1600x1000` ↔ `1200x720`) dropped median configure-to-commit latency from 16.5–17.0 ms to 4.6 ms (diagonal) and 18.1–18.7 ms to 2.6–3.6 ms (width-only), cut compiled GUI CPU during resize from 87% to 44% (`polish=0`, `sync=0`), and eliminated the extra frame on width-only resizes (`docs/qml-port/performance.md`). The remote helper keeps its version.
 - Group tab-strip worktrees by the full repository identity, including the remote store and account, so matching display paths cannot combine unrelated tabs.
 
