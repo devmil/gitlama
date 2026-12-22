@@ -24,12 +24,15 @@ Item {
     readonly property string dateFormat: Store.appearance.dateFormat ?? "iso"
     signal command(string id, var options)
 
-    // History's metadata columns.
-    readonly property real authorWidth: Math.max(80, Math.min(132, list.width - 650))
+    // History's metadata columns. During an active resize `list.layoutWidth`
+    // holds the previous width until dragging pauses so rows do not re-elide on
+    // every configure step.
+    readonly property real effectiveListWidth: list.layoutWidth > 0 ? list.layoutWidth : list.width
+    readonly property real authorWidth: Math.max(80, Math.min(132, effectiveListWidth - 650))
     readonly property real hashWidth: Math.ceil(hashMetrics.advanceWidth)
     readonly property real dateWidth: _dateWidth(dateFormat, L10n.language)
     readonly property real reservation: 4 * Theme.space.s5 + authorWidth + hashWidth + dateWidth
-    readonly property real metadataLeft: Math.max(180, list.width - 2 * listPadding - reservation)
+    readonly property real metadataLeft: Math.max(180, effectiveListWidth - 2 * listPadding - reservation)
     readonly property real listPadding: Theme.space.s2
 
     TextMetrics { id: hashMetrics; font: Theme.type.codeSm; text: "0000000000" }
@@ -688,6 +691,20 @@ Item {
             reuseItems: true
             cacheBuffer: 240
             keyNavigationEnabled: false
+            property real layoutWidth: 0
+            onWidthChanged: {
+                if (width <= 0)
+                    return
+                if (layoutWidth <= 0)
+                    layoutWidth = width
+                else
+                    layoutWidthSettle.restart()
+            }
+            Timer {
+                id: layoutWidthSettle
+                interval: GitLamaLayout.resizeSettleDebounce
+                onTriggered: list.layoutWidth = list.width
+            }
 
             MeridianWheelScroll { flickable: list }
             C.ScrollBar.vertical: MeridianScrollBar { viewHovered: listHover.hovered }
@@ -725,7 +742,7 @@ Item {
                 // A pooled row is hidden until it is reused (it could stay drawn at its old place).
                 ListView.onPooled: visible = false
                 ListView.onReused: visible = true
-                width: list.width
+                width: pane.effectiveListWidth
                 height: Theme.size.row
                 metadataLeft: pane.metadataLeft
                 authorWidth: pane.authorWidth

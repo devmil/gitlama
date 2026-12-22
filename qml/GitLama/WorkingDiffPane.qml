@@ -227,13 +227,14 @@ Rectangle {
             illustration: Component { LamaScene { scene: "unchanged" } }
             title: L10n.t("workingDiffEmpty")
         }
-        // An image change shows its images instead of the diff rows.
-        ImageDiffView {
+        // An image change shows its images instead of the diff rows; lazy-loaded
+        // so its checkerboard Canvases do not exist or repaint during text-diff resizes.
+        Loader {
             id: workingImage
-            visible: diff.visible && row !== null
+            property var row: null
+            active: diff.visible && row !== null
+            visible: active
             anchors.fill: diff
-            source: Store.changes
-            load: row => Store.changes.loadImageDiff(row.key)
             function refresh() {
                 const next = Store.workingDiff ? Store.workingDiff.imageRow() : null
                 if (JSON.stringify(next) !== JSON.stringify(row))
@@ -245,6 +246,11 @@ Rectangle {
                 function onDataChanged() { workingImage.refresh() }
                 function onModelReset() { workingImage.refresh() }
                 function onReplaced() { workingImage.refresh() }
+            }
+            sourceComponent: ImageDiffView {
+                row: workingImage.row
+                source: Store.changes
+                load: row => Store.changes.loadImageDiff(row.key)
             }
         }
         DiffView {

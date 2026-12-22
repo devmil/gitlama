@@ -237,6 +237,8 @@ QtObject {
     /// The lama's body in the dark theme: `accent` into `pane`.
     readonly property real lamaSceneDarkBody: 0.5
     readonly property int detailDebounce: 150
+    /// Quiet time after a resize before held row layouts and the diff minimap settle.
+    readonly property int resizeSettleDebounce: 120
     readonly property int refreshSpinDelay: Motion.spinnerDelay
     readonly property int stageWash: Motion.emphasized
     readonly property int copiedHold: 1200

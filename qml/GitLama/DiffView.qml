@@ -512,6 +512,23 @@ Item {
         reuseItems: true
         cacheBuffer: 360
         keyNavigationEnabled: false
+        // Hold row width while resizing so visible diff rows do not relayout
+        // on every configure step; settle promptly once dragging pauses.
+        property real layoutWidth: 0
+        readonly property real effectiveWidth: layoutWidth > 0 ? layoutWidth : width
+        onWidthChanged: {
+            if (width <= 0)
+                return
+            if (layoutWidth <= 0)
+                layoutWidth = width
+            else
+                widthSettle.restart()
+        }
+        Timer {
+            id: widthSettle
+            interval: GitLamaLayout.resizeSettleDebounce
+            onTriggered: list.layoutWidth = list.width
+        }
         Keys.onPressed: event => {
             if (event.matches(StandardKey.Copy) && view.hasTextSelection) {
                 view.copyText()
@@ -597,7 +614,7 @@ Item {
                 : kind === "hunk" || kind === "noNewline" ? Theme.colors.paneAlt
                 : Theme.colors.pane
 
-            width: list.width
+            width: list.effectiveWidth
             /// The text point at `x`, `y` of the row, on `side` when given (a drag stays on it).
             function textPoint(x, y, side) {
                 const cell = !view.split || !line.secondCell ? firstCell
@@ -781,7 +798,7 @@ Item {
                 readonly property bool blank: !unified && ((oldSide && line.added) || (!oldSide && line.deleted))
                 readonly property real textHeight: view.wrap && !blank ? lineText.implicitHeight + 2 * Theme.space.s1 : 0
                 height: line.height
-                clip: true
+                clip: view.split && cell.width < view.gutters
 
                 // This cell's part of the text selection, as scalar bounds so dragging never
                 // allocates arrays or notifies rows whose selection did not change.
@@ -827,7 +844,7 @@ Item {
                         id: textCell
                         width: cell.width - x - Theme.space.s6
                         height: line.height
-                        clip: true
+                        clip: view.textOffset > 0 || (!view.wrap && lineText.implicitWidth > textCell.width)
                         Item {
                             x: -view.textOffset
                             height: parent.height
@@ -1077,27 +1094,49 @@ Item {
         readonly property real maximum: Math.max(0, list.contentHeight - list.height)
         readonly property real viewportFraction: list.contentHeight <= 0 ? 1 : list.height / list.contentHeight
         readonly property real offsetFraction: maximum <= 0 ? 0 : (list.contentY - list.originY) / maximum
+        // Keep the Canvas at its painted size and stretch it on the GPU via Scale
+        // while resizing so QQuickCanvasItem::geometryChange() never re-flushes
+        // QQuickContext2D mid-drag; repaint crisply once the settle debounce fires.
+        property real paintedHeight: 0
         Canvas {
             id: minimapCanvas
-            anchors.fill: parent
+            x: 0
+            y: 0
+            width: Math.max(1, Math.round(minimap.width))
+            height: Math.max(1, Math.round(minimap.paintedHeight > 0 ? minimap.paintedHeight : minimap.height))
+            transform: Scale {
+                yScale: minimapCanvas.height > 0 && minimap.height > 0 ? minimap.height / minimapCanvas.height : 1
+            }
             onPaint: {
                 const context = getContext("2d")
                 context.reset()
                 if (!view.model)
                     return
-                const buckets = Math.max(1, Math.floor(height))
+                const w = width
+                const h = height
+                const buckets = Math.max(1, Math.floor(h))
                 const map = view.model.changeMap(buckets)
-                for (let i = 0; i < map.length; ++i) {
-                    if (map[i] === 0)
+                const step = h / buckets
+                // Merge adjacent buckets of the same kind into one fillRect.
+                let i = 0
+                while (i < map.length) {
+                    const kind = map[i]
+                    if (kind === 0) {
+                        ++i
                         continue
-                    context.fillStyle = String(map[i] === 1 ? Theme.colors.success : GitColors.deleted)
-                    context.fillRect(0, i * height / buckets, width, 1)
+                    }
+                    let end = i + 1
+                    while (end < map.length && map[end] === kind)
+                        ++end
+                    context.fillStyle = String(kind === 1 ? Theme.colors.success : GitColors.deleted)
+                    context.fillRect(0, i * step, w, Math.max(1, (end - i) * step))
+                    i = end
                 }
                 // Found matches over the changes.
                 const total = view.model.count()
                 context.fillStyle = String(Theme.colors.accent)
                 for (const row of view.searchMatches)
-                    context.fillRect(0, row / Math.max(1, total) * height, width, 1)
+                    context.fillRect(0, row / Math.max(1, total) * h, w, 1)
             }
         }
         Rectangle {
@@ -1121,16 +1160,39 @@ Item {
         }
         Timer {
             id: minimapRepaint
-            interval: GitLamaLayout.detailDebounce
-            onTriggered: minimapCanvas.requestPaint()
+            interval: GitLamaLayout.resizeSettleDebounce
+            onTriggered: {
+                if (minimap.height > 0)
+                    minimap.paintedHeight = minimap.height
+                minimapCanvas.requestPaint()
+            }
         }
         Connections {
             target: view.model
-            function onCountChanged() { minimapRepaint.restart() }
-            function onDataChanged() { minimapRepaint.restart() }
+            function onCountChanged() { if (minimap.visible) minimapRepaint.restart() }
+            function onDataChanged() { if (minimap.visible) minimapRepaint.restart() }
         }
-        onHeightChanged: minimapRepaint.restart()
-        onVisibleChanged: if (visible) minimapRepaint.restart()
+        onHeightChanged: {
+            if (height <= 0)
+                return
+            if (paintedHeight <= 0) {
+                paintedHeight = height
+                if (visible)
+                    minimapCanvas.requestPaint()
+            } else if (visible) {
+                minimapRepaint.restart()
+            }
+        }
+        onVisibleChanged: {
+            if (!visible)
+                return
+            if (height > 0 && paintedHeight <= 0) {
+                paintedHeight = height
+                minimapCanvas.requestPaint()
+            } else {
+                minimapRepaint.restart()
+            }
+        }
     }
 
     // The header of the hunk the top line belongs to stays pinned while its

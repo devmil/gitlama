@@ -115,7 +115,7 @@ Item {
     function _applyVisibleMisspellings() {
         const next = _filterActiveWord(_allMisspellings)
         _misspellings = next
-        underlineCanvas.requestPaint()
+        _repaint()
     }
 
     /// Runs a spell check immediately (bypassing debounce).
@@ -124,7 +124,7 @@ Item {
         if (!active || !checker || typeof checker.check !== "function" || checker.available === false) {
             _allMisspellings = []
             _misspellings = []
-            underlineCanvas.requestPaint()
+            _repaint()
             return
         }
         if (_isComposing())
@@ -133,7 +133,7 @@ Item {
         if (text.length === 0) {
             _allMisspellings = []
             _misspellings = []
-            underlineCanvas.requestPaint()
+            _repaint()
             return
         }
         const raw = _parseList(checker.check(text, language))
@@ -270,9 +270,11 @@ Item {
         recheckNow()
     }
 
+    signal _paintRequested()
+
     function _repaint() {
-        if (visible)
-            underlineCanvas.requestPaint()
+        if (visible && underlineLoader.active)
+            _paintRequested()
     }
 
     onActiveChanged: {
@@ -282,7 +284,7 @@ Item {
             debounceTimer.stop()
             _allMisspellings = []
             _misspellings = []
-            underlineCanvas.requestPaint()
+            _repaint()
         }
     }
     onCheckerChanged: if (active) recheckNow()
@@ -349,106 +351,118 @@ Item {
         function onHeightChanged() { spellCheck._repaint() }
     }
 
-    Item {
-        id: viewport
-        readonly property real padLeft: spellCheck.field && spellCheck.field.leftPadding !== undefined ? spellCheck.field.leftPadding : 0
-        readonly property real padRight: spellCheck.field && spellCheck.field.rightPadding !== undefined ? spellCheck.field.rightPadding : 0
-        readonly property real padTop: spellCheck.field && spellCheck.field.topPadding !== undefined ? spellCheck.field.topPadding : 0
-        readonly property real padBottom: spellCheck.field && spellCheck.field.bottomPadding !== undefined ? spellCheck.field.bottomPadding : 0
-        x: padLeft
-        y: padTop
-        width: Math.max(0, spellCheck.width - padLeft - padRight)
-        height: Math.max(0, spellCheck.height - padTop - padBottom)
-        clip: true
-
-        Canvas {
-            id: underlineCanvas
-            x: -viewport.x
-            y: -viewport.y
-            width: spellCheck.width
-            height: spellCheck.height
-            renderStrategy: Canvas.Cooperative
-
-            function segmentsFor(field, start, length) {
-                if (length <= 0 || typeof field.positionToRectangle !== "function")
-                    return []
-                const first = field.positionToRectangle(start)
-                const last = field.positionToRectangle(start + length)
-                // Single-line segment (common fast path).
-                if (Math.abs(first.y - last.y) < 1 && last.x > first.x) {
-                    return [{
-                        x1: first.x,
-                        x2: last.x,
-                        y: first.y + first.height - 1.5
-                    }]
-                }
-                // Multi-line wrapped word: split into one segment per visual line.
-                const segments = []
-                let segStart = first
-                let prevRect = first
-                for (let p = start + 1; p <= start + length; p += 1) {
-                    const rect = field.positionToRectangle(p)
-                    if (Math.abs(rect.y - segStart.y) >= 1) {
-                        const prevEnd = field.positionToRectangle(p - 1)
-                        const rightX = Math.max(prevEnd.x + prevEnd.width, prevRect.x)
-                        if (rightX > segStart.x) {
-                            segments.push({
-                                x1: segStart.x,
-                                x2: rightX,
-                                y: segStart.y + segStart.height - 1.5
-                            })
-                        }
-                        segStart = rect
-                    }
-                    prevRect = rect
-                }
-                if (prevRect.x > segStart.x) {
-                    segments.push({
-                        x1: segStart.x,
-                        x2: prevRect.x,
-                        y: segStart.y + segStart.height - 1.5
-                    })
-                }
-                return segments
+    Loader {
+        id: underlineLoader
+        objectName: "meridian-spellcheck-underline-loader"
+        anchors.fill: parent
+        active: spellCheck.active && spellCheck._misspellings.length > 0
+        visible: active
+        sourceComponent: Item {
+            id: viewport
+            Connections {
+                target: spellCheck
+                function on_PaintRequested() { underlineCanvas.requestPaint() }
             }
+            readonly property real padLeft: spellCheck.field && spellCheck.field.leftPadding !== undefined ? spellCheck.field.leftPadding : 0
+            readonly property real padRight: spellCheck.field && spellCheck.field.rightPadding !== undefined ? spellCheck.field.rightPadding : 0
+            readonly property real padTop: spellCheck.field && spellCheck.field.topPadding !== undefined ? spellCheck.field.topPadding : 0
+            readonly property real padBottom: spellCheck.field && spellCheck.field.bottomPadding !== undefined ? spellCheck.field.bottomPadding : 0
+            x: padLeft
+            y: padTop
+            width: Math.max(0, spellCheck.width - padLeft - padRight)
+            height: Math.max(0, spellCheck.height - padTop - padBottom)
+            clip: true
 
-            onPaint: {
-                const ctx = getContext("2d")
-                if (!ctx)
-                    return
-                ctx.clearRect(0, 0, width, height)
-                const field = spellCheck.field
-                if (!spellCheck.active || !field || spellCheck._misspellings.length === 0)
-                    return
-                ctx.strokeStyle = spellCheck.underlineColor
-                ctx.lineWidth = 1.25
-                ctx.lineCap = "round"
-                ctx.lineJoin = "round"
-                const waveHalf = 2.0
-                const amplitude = 1.1
-                const list = spellCheck._misspellings
-                for (let i = 0; i < list.length; i += 1) {
-                    const entry = list[i]
-                    const segments = segmentsFor(field, entry.start, entry.length)
-                    for (let s = 0; s < segments.length; s += 1) {
-                        const seg = segments[s]
-                        const x1 = seg.x1
-                        const x2 = seg.x2
-                        const y = seg.y
-                        if (x2 - x1 < 2)
-                            continue
-                        ctx.beginPath()
-                        ctx.moveTo(x1, y)
-                        let x = x1
-                        let dir = 1
-                        while (x < x2) {
-                            const nextX = Math.min(x + waveHalf, x2)
-                            const midX = (x + nextX) / 2
-                            ctx.quadraticCurveTo(midX, y + dir * amplitude, nextX, y)
-                            x = nextX
-                            dir = -dir
+            Canvas {
+                id: underlineCanvas
+                objectName: "meridian-spellcheck-underline-canvas"
+                x: -viewport.x
+                y: -viewport.y
+                width: spellCheck.width
+                height: spellCheck.height
+                renderStrategy: Canvas.Cooperative
+
+                function segmentsFor(field, start, length) {
+                    if (length <= 0 || typeof field.positionToRectangle !== "function")
+                        return []
+                    const first = field.positionToRectangle(start)
+                    const last = field.positionToRectangle(start + length)
+                    // Single-line segment (common fast path).
+                    if (Math.abs(first.y - last.y) < 1 && last.x > first.x) {
+                        return [{
+                            x1: first.x,
+                            x2: last.x,
+                            y: first.y + first.height - 1.5
+                        }]
+                    }
+                    // Multi-line wrapped word: split into one segment per visual line.
+                    const segments = []
+                    let segStart = first
+                    let prevRect = first
+                    for (let p = start + 1; p <= start + length; p += 1) {
+                        const rect = field.positionToRectangle(p)
+                        if (Math.abs(rect.y - segStart.y) >= 1) {
+                            const prevEnd = field.positionToRectangle(p - 1)
+                            const rightX = Math.max(prevEnd.x + prevEnd.width, prevRect.x)
+                            if (rightX > segStart.x) {
+                                segments.push({
+                                    x1: segStart.x,
+                                    x2: rightX,
+                                    y: segStart.y + segStart.height - 1.5
+                                })
+                            }
+                            segStart = rect
                         }
-                        ctx.stroke()
+                        prevRect = rect
+                    }
+                    if (prevRect.x > segStart.x) {
+                        segments.push({
+                            x1: segStart.x,
+                            x2: prevRect.x,
+                            y: segStart.y + segStart.height - 1.5
+                        })
+                    }
+                    return segments
+                }
+
+                onPaint: {
+                    const ctx = getContext("2d")
+                    if (!ctx)
+                        return
+                    ctx.clearRect(0, 0, width, height)
+                    const field = spellCheck.field
+                    if (!spellCheck.active || !field || spellCheck._misspellings.length === 0)
+                        return
+                    ctx.strokeStyle = spellCheck.underlineColor
+                    ctx.lineWidth = 1.25
+                    ctx.lineCap = "round"
+                    ctx.lineJoin = "round"
+                    const waveHalf = 2.0
+                    const amplitude = 1.1
+                    const list = spellCheck._misspellings
+                    for (let i = 0; i < list.length; i += 1) {
+                        const entry = list[i]
+                        const segments = segmentsFor(field, entry.start, entry.length)
+                        for (let s = 0; s < segments.length; s += 1) {
+                            const seg = segments[s]
+                            const x1 = seg.x1
+                            const x2 = seg.x2
+                            const y = seg.y
+                            if (x2 - x1 < 2)
+                                continue
+                            ctx.beginPath()
+                            ctx.moveTo(x1, y)
+                            let x = x1
+                            let dir = 1
+                            while (x < x2) {
+                                const nextX = Math.min(x + waveHalf, x2)
+                                const midX = (x + nextX) / 2
+                                ctx.quadraticCurveTo(midX, y + dir * amplitude, nextX, y)
+                                x = nextX
+                                dir = -dir
+                            }
+                            ctx.stroke()
+                        }
                     }
                 }
             }
