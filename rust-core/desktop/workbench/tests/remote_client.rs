@@ -4,6 +4,7 @@
 
 use futures::future::{FutureExt, LocalBoxFuture};
 use gitlama_application::wire::contract::RemoteCapability;
+use gitlama_contract::diff::{NativeDiffLayout, NativeDiffRowKind};
 use gitlama_contract::domain::path_identity::{
     NativePathIdentity, NativePathPlatform, NativeRemoteAuthority,
 };
@@ -161,7 +162,7 @@ fn reads_image_changes(
     assert_eq!(text.failure, None);
     assert!(text.decode_failure.is_some(), "text is not an image");
 
-    let committed = |old: Option<String>, new: String| {
+    let committed = |old: Option<String>, new: String, [old_path, new_path]: [Option<&str>; 2]| {
         run(
             runtime,
             calls.repository_session_image_diff(
@@ -169,22 +170,163 @@ fn reads_image_changes(
                 1,
                 old,
                 new,
-                b"image.png".to_vec(),
-                b"image.png".to_vec(),
+                old_path.map(|path| path.as_bytes().to_vec()),
+                new_path.map(|path| path.as_bytes().to_vec()),
                 LIMIT,
             ),
         )
         .expect("committed image")
     };
-    let changed = committed(Some(first.clone()), second);
+    let both = [Some("image.png"); 2];
+    let changed = committed(Some(first.clone()), second.clone(), both);
     assert_eq!(changed.failure, None);
     assert_eq!(side(&changed.old), size(before, 16));
     assert_eq!(side(&changed.new), size(after, 24));
-    let root = committed(None, first);
+    // The parent does not hold an added image, nor the commit a deleted one.
+    // The paths come from the image row of the shown diff, as in History.
+    let shown = |path: &str| {
+        let page = run(
+            runtime,
+            calls.repository_session_commit_diff_load(
+                session,
+                1,
+                NativeCommitDiffOptions {
+                    commit: second.clone(),
+                    first_parent: Some(first.clone()),
+                    old_path: Some(path.as_bytes().to_vec()),
+                    new_path: Some(path.as_bytes().to_vec()),
+                    context_lines: 3,
+                    whitespace: NativeDiffWhitespace::Preserve,
+                    layout: NativeDiffLayout::Unified,
+                    maximum_rows: 100,
+                    force_text: false,
+                },
+            ),
+        )
+        .expect("diff")
+        .page
+        .expect("a page");
+        let row = page
+            .rows
+            .into_iter()
+            .find(|row| row.kind == NativeDiffRowKind::Image)
+            .expect("an image row");
+        [row.old_path, row.new_path].map(|path| path.map(|path| String::from_utf8(path).unwrap()))
+    };
+    let added_paths = shown("new.png");
+    assert_eq!(added_paths, [None, Some("new.png".to_owned())]);
+    let addition = committed(
+        Some(first.clone()),
+        second.clone(),
+        added_paths.each_ref().map(Option::as_deref),
+    );
+    assert_eq!(addition.failure, None);
+    assert_eq!(side(&addition.old), None);
+    assert_eq!(side(&addition.new), size(after, 24));
+    let deleted_paths = shown("old.png");
+    assert_eq!(deleted_paths, [Some("old.png".to_owned()), None]);
+    let deletion = committed(
+        Some(first.clone()),
+        second.clone(),
+        deleted_paths.each_ref().map(Option::as_deref),
+    );
+    assert_eq!(deletion.failure, None);
+    assert_eq!(side(&deletion.old), size(before, 16));
+    assert_eq!(side(&deletion.new), None);
+    let root = committed(None, first, both);
     assert_eq!(root.failure, None);
     assert_eq!(side(&root.old), None);
     assert_eq!(side(&root.new), size(before, 16));
     assert!(repository.join("added.png").is_file(), "reads only");
+}
+
+/// A diff tool runs here, on private copies of what the helper returned.
+#[cfg(unix)]
+fn opens_an_external_diff(
+    runtime: &Runtime,
+    calls: &Rc<dyn SessionCalls>,
+    session: u64,
+    images: &[Vec<u8>; 3],
+    [first, second]: [String; 2],
+) {
+    use gitlama_contract::integrations::{
+        NativeIntegrationDefinition, NativeIntegrationExecution, NativeIntegrationExecutionState,
+        NativeIntegrationKind, NativeIntegrationLaunchMode,
+    };
+    let preview = |sides: (Option<Vec<u8>>, Option<Vec<u8>>)| {
+        run(
+            runtime,
+            calls.repository_session_commit_external_diff_preview(
+                session,
+                1,
+                Some(first.clone()),
+                second.clone(),
+                sides.0,
+                sides.1,
+                NativeIntegrationDefinition {
+                    id: "fixture".to_owned(),
+                    kind: NativeIntegrationKind::DiffTool,
+                    executable: NativePathIdentity {
+                        platform: NativePathPlatform::Unix,
+                        units: "/bin/sh".bytes().map(u16::from).collect(),
+                        remote: None,
+                    },
+                    arguments: ["-c", "test -f \"$0\" && test -f \"$1\""]
+                        .into_iter()
+                        .chain(["{diff_left}", "{diff_right}"])
+                        .map(str::to_owned)
+                        .collect(),
+                    execution: NativeIntegrationExecution::Direct,
+                    launch_mode: NativeIntegrationLaunchMode::Wait,
+                    requires_confirmation: true,
+                    timeout_seconds: 30,
+                },
+            ),
+        )
+        .expect("a call the remote backend serves")
+        .preview
+        .expect("a preview")
+    };
+    let sides = gitlama_workbench::inspector_actions::change_sides;
+    for (kind, path, old, new) in [
+        (
+            "modified",
+            "image.png",
+            images[0].as_slice(),
+            images[1].as_slice(),
+        ),
+        ("added", "new.png", &[], &images[1]),
+        ("deleted", "old.png", &images[0], &[]),
+    ] {
+        let shown = preview(sides(kind, path, path));
+        let copies = [&shown.arguments[2], &shown.arguments[3]].map(PathBuf::from);
+        assert!(
+            std::fs::read(&copies[0]).unwrap() == old,
+            "{kind}: old side"
+        );
+        assert!(
+            std::fs::read(&copies[1]).unwrap() == new,
+            "{kind}: new side"
+        );
+        let ran = run(
+            runtime,
+            calls.repository_session_integration_execute(session, 1, shown.token, true),
+        )
+        .unwrap();
+        assert_eq!(ran.state, NativeIntegrationExecutionState::Completed);
+        assert!(
+            !copies[0].exists() && !copies[1].exists(),
+            "copies are gone"
+        );
+    }
+    let declined = preview(sides("added", "", "new.png"));
+    let canceled = run(
+        runtime,
+        calls.repository_session_integration_cancel(session, 1, declined.token),
+    )
+    .unwrap();
+    assert!(canceled.accepted);
+    assert!(!Path::new(&declined.arguments[3]).exists());
 }
 
 #[test]
@@ -211,11 +353,15 @@ fn the_client_reads_and_writes_through_the_real_helper() {
     std::fs::write(repository.join("README.md"), b"hello\n").unwrap();
     let images = [noise_png(16, 1), noise_png(24, 2), noise_png(700, 3)];
     std::fs::write(repository.join("image.png"), &images[0]).unwrap();
+    std::fs::write(repository.join("old.png"), &images[0]).unwrap();
     git(&repository, &["add", "."]);
     git(&repository, &["commit", "-qm", "initial"]);
     let first = head(&repository);
     std::fs::write(repository.join("image.png"), &images[1]).unwrap();
-    git(&repository, &["commit", "-qam", "change the image"]);
+    std::fs::write(repository.join("new.png"), &images[1]).unwrap();
+    std::fs::remove_file(repository.join("old.png")).unwrap();
+    git(&repository, &["add", "--all"]);
+    git(&repository, &["commit", "-qm", "change the images"]);
     let revisions = [first, head(&repository)];
     std::fs::write(repository.join("image.png"), &images[0]).unwrap();
     std::fs::write(repository.join("added.png"), &images[2]).unwrap();
@@ -328,8 +474,10 @@ fn the_client_reads_and_writes_through_the_real_helper() {
         session.session_id,
         &repository,
         &images,
-        revisions,
+        revisions.clone(),
     );
+    #[cfg(unix)]
+    opens_an_external_diff(&runtime, &calls, session.session_id, &images, revisions);
 
     // Events arrive as publications and drain locally.
     let deadline = Instant::now() + Duration::from_secs(20);

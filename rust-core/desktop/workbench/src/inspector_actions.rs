@@ -27,6 +27,17 @@ pub fn restore_message(state: NativeRestoreState) -> (&'static str, bool) {
     }
 }
 
+/// The old and new path of a changed file by its kind's name; `old_path` is empty unless it
+/// was listed under another path.
+pub fn change_sides(kind: &str, old_path: &str, path: &str) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    use crate::path_text::path_bytes;
+    let old = if old_path.is_empty() { path } else { old_path };
+    (
+        (kind != "added").then(|| path_bytes(old)),
+        (kind != "deleted").then(|| path_bytes(path)),
+    )
+}
+
 pub struct InspectorActions {
     calls: Rc<dyn SessionCalls>,
     workspace: Rc<WorkspaceService>,
@@ -162,13 +173,13 @@ impl InspectorActions {
         }
     }
 
-    /// Opens a change of the shown target in the configured diff tool.
+    /// Opens a change of the shown target in the configured diff tool. An added file has no
+    /// old side and a deleted one no new side: the tool compares with an empty file there.
     pub async fn external_diff(
         &self,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: String,
-        new_path: String,
+        change: (Option<Vec<u8>>, Option<Vec<u8>>),
     ) {
         let Some(tool) = self.diff_tool() else { return };
         let Some(session) = self.workspace.current() else {
@@ -182,8 +193,8 @@ impl InspectorActions {
                 identity.generation,
                 old_revision,
                 new_revision,
-                Some(crate::path_text::path_bytes(&old_path)),
-                Some(crate::path_text::path_bytes(&new_path)),
+                change.0,
+                change.1,
                 tool,
             )
             .await
@@ -207,6 +218,16 @@ impl InspectorActions {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_side_of_a_change_has_no_path() {
+        let path = |text: &str| Some(text.as_bytes().to_vec());
+        // Git lists an added or deleted file under the same path on both sides.
+        assert_eq!(change_sides("added", "a", "a"), (None, path("a")));
+        assert_eq!(change_sides("deleted", "a", "a"), (path("a"), None));
+        assert_eq!(change_sides("modified", "", "a"), (path("a"), path("a")));
+        assert_eq!(change_sides("renamed", "b", "a"), (path("b"), path("a")));
+    }
 
     #[test]
     fn restores_report_each_outcome() {

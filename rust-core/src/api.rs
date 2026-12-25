@@ -2126,14 +2126,16 @@ pub fn repository_session_patch_apply_execute(
     )
 }
 
+/// Decodes the image sides of a file changed between commits. An added or deleted file has no
+/// path on the side it is missing from: asking for one there fails the whole diff.
 #[must_use]
 pub fn repository_session_image_diff(
     session_id: u64,
     generation: u64,
     old_revision: Option<String>,
     new_revision: String,
-    old_path: Vec<u8>,
-    new_path: Vec<u8>,
+    old_path: Option<Vec<u8>>,
+    new_path: Option<Vec<u8>>,
     byte_limit: u32,
 ) -> NativeImageDiffResult {
     gitlama_application::application::diff::repository_session_image_diff(

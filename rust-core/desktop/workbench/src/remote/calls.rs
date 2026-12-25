@@ -16,6 +16,10 @@ use gitlama_application::wire::contract::{
 use gitlama_application::wire::generated as g;
 use gitlama_application::wire::runtime::{self as w, Value};
 use gitlama_contract::domain::path_identity::{NativePathPlatform, NativeRemoteAuthority};
+use gitlama_contract::integrations::{
+    NativeIntegrationDefinition, NativeIntegrationExecutionResult, NativeIntegrationFailure,
+    NativeIntegrationFailureKind, NativeIntegrationPreviewResult,
+};
 use gitlama_contract::remote_pending::NativeRemotePendingOperation;
 use gitlama_core::api::*;
 use std::cell::{Cell, RefCell};
@@ -32,6 +36,8 @@ const IMMUTABLE_READS: [&str; 3] = [
 const CONTENT_CACHE_BYTES: usize = 32 * 1024 * 1024;
 /// Events kept per session between drains; older ones collapse.
 const MAXIMUM_QUEUED_EVENTS: usize = 1024;
+/// The largest side of a change an external diff tool compares, as for a local repository.
+const EXTERNAL_DIFF_BYTES: u32 = 64 * 1024 * 1024;
 const MAXIMUM_ORPHAN_SESSIONS: usize = 8;
 const MAXIMUM_ORPHAN_BATCHES: usize = 16;
 
@@ -972,8 +978,8 @@ impl RemoteCustom for RemoteSessions {
         generation: u64,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
         let this = self;
@@ -984,14 +990,89 @@ impl RemoteCustom for RemoteSessions {
                 generation,
                 old_revision,
                 new_revision,
-                Some(old_path),
-                Some(new_path),
+                old_path,
+                new_path,
                 byte_limit,
             )
             .await?;
             this.image_diff(session_id, generation, source, byte_limit)
                 .await
         })
+    }
+
+    /// The diff tool runs on this computer, on private copies of both sides.
+    fn repository_session_commit_external_diff_preview(
+        &self,
+        session_id: u64,
+        generation: u64,
+        old_revision: Option<String>,
+        new_revision: String,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
+        configured: NativeIntegrationDefinition,
+    ) -> LocalBoxFuture<'static, CallResult<NativeIntegrationPreviewResult>> {
+        let this = self;
+        boxed!(this, {
+            let source = wire_reads::repository_session_change_source(
+                this.transport(),
+                session_id,
+                generation,
+                old_revision,
+                new_revision,
+                old_path,
+                new_path,
+                EXTERNAL_DIFF_BYTES,
+            )
+            .await?;
+            let sides = this
+                .change_sides(session_id, generation, source, EXTERNAL_DIFF_BYTES)
+                .await?;
+            let Ok([old, new]) = sides else {
+                return Ok(NativeIntegrationPreviewResult {
+                    preview: None,
+                    failure: Some(NativeIntegrationFailure {
+                        kind: NativeIntegrationFailureKind::Read,
+                    }),
+                });
+            };
+            Ok(crate::rt::blocking(move || {
+                external_diff_detached_preview(
+                    old.unwrap_or_default(),
+                    new.unwrap_or_default(),
+                    configured,
+                )
+            })
+            .await)
+        })
+    }
+
+    /// The only integration previews of a remote session are its external diffs.
+    fn repository_session_integration_execute(
+        &self,
+        _session_id: u64,
+        _generation: u64,
+        token: u64,
+        confirmed: bool,
+    ) -> LocalBoxFuture<'static, CallResult<NativeIntegrationExecutionResult>> {
+        async move {
+            Ok(crate::rt::blocking(move || external_diff_detached_execute(token, confirmed)).await)
+        }
+        .boxed_local()
+    }
+
+    fn repository_session_integration_cancel(
+        &self,
+        _session_id: u64,
+        _generation: u64,
+        token: u64,
+    ) -> LocalBoxFuture<'static, CallResult<NativeRepositoryCommandResult>> {
+        async move {
+            Ok(NativeRepositoryCommandResult {
+                accepted: crate::rt::blocking(move || external_diff_detached_cancel(token)).await,
+                failure: None,
+            })
+        }
+        .boxed_local()
     }
 
     fn repository_session_working_image_diff(
@@ -2329,8 +2410,7 @@ fn stale_snapshot() -> NativeNamedSnapshotExecutionResult {
 }
 
 impl RemoteSessions {
-    /// Decodes an image change here: the helper has no image codecs, so it keeps the stored
-    /// bytes of both sides and this computer reads them page by page.
+    /// Decodes an image change here: the helper has no image codecs.
     async fn image_diff(
         &self,
         session_id: u64,
@@ -2338,8 +2418,28 @@ impl RemoteSessions {
         source: NativeChangeSourceResult,
         byte_limit: u32,
     ) -> CallResult<NativeImageDiffResult> {
+        match self
+            .change_sides(session_id, generation, source, byte_limit)
+            .await?
+        {
+            Ok([old, new]) => {
+                Ok(crate::rt::blocking(move || crate::images::decode_pair(old, new)).await)
+            }
+            Err(kind) => Ok(image_failure(kind)),
+        }
+    }
+
+    /// The stored bytes of both sides of a change the helper keeps, read page by page; a side
+    /// the change does not have is None.
+    async fn change_sides(
+        &self,
+        session_id: u64,
+        generation: u64,
+        source: NativeChangeSourceResult,
+        byte_limit: u32,
+    ) -> CallResult<Result<[Option<Vec<u8>>; 2], NativeRepositoryFailureKind>> {
         if let Some(failure) = source.failure {
-            return Ok(image_failure(failure.kind));
+            return Ok(Err(failure.kind));
         }
         let mut sides = [None, None];
         for (side, (total, new_side)) in sides
@@ -2348,7 +2448,7 @@ impl RemoteSessions {
         {
             let Some(total) = total else { continue };
             if total > u64::from(byte_limit) {
-                return Ok(image_failure(NativeRepositoryFailureKind::TooLarge));
+                return Ok(Err(NativeRepositoryFailureKind::TooLarge));
             }
             let mut bytes = Vec::new();
             while (bytes.len() as u64) < total {
@@ -2362,18 +2462,17 @@ impl RemoteSessions {
                 )
                 .await?;
                 if let Some(failure) = page.failure {
-                    return Ok(image_failure(failure.kind));
+                    return Ok(Err(failure.kind));
                 }
                 // A page that adds nothing would never finish.
                 if page.bytes.is_empty() || (bytes.len() + page.bytes.len()) as u64 > total {
-                    return Ok(image_failure(NativeRepositoryFailureKind::InvalidOutput));
+                    return Ok(Err(NativeRepositoryFailureKind::InvalidOutput));
                 }
                 bytes.extend_from_slice(&page.bytes);
             }
             *side = Some(bytes);
         }
-        let [old, new] = sides;
-        Ok(crate::rt::blocking(move || crate::images::decode_pair(old, new)).await)
+        Ok(Ok(sides))
     }
 
     fn snapshot(
