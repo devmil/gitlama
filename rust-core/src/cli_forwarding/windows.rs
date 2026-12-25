@@ -830,8 +830,8 @@ fn win_error(error: WindowsError) -> IpcError {
 
 #[cfg(test)]
 mod tests {
+    use super::super::protocol::ResponseCode;
     use super::*;
-    use crate::cli_forwarding::protocol::ResponseCode;
 
     #[test]
     fn credential_persistence_honours_the_session_capability() {
