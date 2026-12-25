@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.13] - 2026-12-25
+
 - Images that a commit added or deleted now show their preview in History, in repositories on this and on another computer. Hosts keep the GitLama helper they have.
 - "Open in external diff tool" in History now works for files a commit added or deleted, and for repositories on another computer.
 
