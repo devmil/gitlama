@@ -6,6 +6,16 @@
     <description>GitLama updates for macOS</description>
     <language>en</language>
     <item>
+      <title>GitLama 1.0.0-beta.12</title>
+      <link>https://devmil.de/gitlama/releases.html</link>
+      <sparkle:version>81</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.12</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;ul&gt;&lt;li&gt;Images in repositories on another computer show their preview again, in Changes and in History. Hosts keep the GitLama helper they have.&lt;/li&gt;&lt;li&gt;This version also brings everything listed under 1.0.0-beta.11, which was prepared but never published: smoother window resizing, and tabs of identically named repositories on different remote accounts stay separate.&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.12-81/GitLama-1.0.0-beta.12-81-macos-arm64.dmg" length="63435834" type="application/octet-stream" sparkle:edSignature="0ZjlGbzCH8lEZ8tUO2mEw9Ayk3Slru5/govDFn7Y6aX5XF6ZgMDPDGcOs9nuuXwomxUZy7rwKwzHb62tR7/ZDQ==" />
+    </item>
+    <item>
       <title>GitLama 1.0.0-beta.10</title>
       <link>https://devmil.de/gitlama/releases.html</link>
       <sparkle:version>79</sparkle:version>
@@ -44,16 +54,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;ul&gt;&lt;li&gt;Reuse an earlier commit message: press Up in an empty commit subject to step through recent messages, or pick one from the new history button in the subject field. Down or Escape brings back what you had typed.&lt;/li&gt;&lt;li&gt;Relative dates in History, such as &amp;quot;5 minutes ago&amp;quot;, now keep counting while GitLama is open instead of waiting for the history to reload.&lt;/li&gt;&lt;li&gt;Select and copy anything in a commit&amp;#x27;s details: its subject, hash, parents, author, dates and message.&lt;/li&gt;&lt;li&gt;Merging, pulling, rebasing, continuing or aborting a paused operation, applying a patch, bisecting and restoring a snapshot now show what GitLama is doing over the repository from the moment you start, including while it prepares, and keep other actions from interfering. After a few seconds it also shows how long the operation has been running.&lt;/li&gt;&lt;li&gt;Clicking an empty spot or a disabled button in the Logbook no longer clicks the history behind it.&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.7-76/GitLama-1.0.0-beta.7-76-macos-arm64.dmg" length="63026679" type="application/octet-stream" sparkle:edSignature="I1ehGFRqOhSfpbo6OZbhFd4rWBinDRS1TPqKpwV+B5Kfz17XTBQgsXudwMNiX9u68xENgE00wUZ3VWy7Hn7mBw==" />
-    </item>
-    <item>
-      <title>GitLama 1.0.0-beta.6</title>
-      <link>https://devmil.de/gitlama/releases.html</link>
-      <sparkle:version>75</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-beta.6</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;ul&gt;&lt;li&gt;GitLama now checks spelling as you write commit and merge messages. Misspelled words are underlined; right-click one to pick a suggestion, add it to your dictionary or ignore it. On Linux this needs Enchant and a dictionary installed; Settings › Git shows whether spell checking works and, if not, what to install, with the command for your distribution.&lt;/li&gt;&lt;li&gt;If you write in more than one language, choose all of them in Settings › Git › Spell checking: a word counts as correct when any of them knows it. The section now also appears on macOS and Windows and explains how to add more languages on each system.&lt;/li&gt;&lt;li&gt;The branch filter editor stays inside the window when opened near its bottom edge, toolbar icons are centred, disabled segmented choices look disabled, and settings rows stay readable in narrow windows.&lt;/li&gt;&lt;li&gt;Creating or checking out a branch now shows that GitLama is working, and the repository waits until it is done, so other actions can no longer interfere with a slow checkout.&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.6-75/GitLama-1.0.0-beta.6-75-macos-arm64.dmg" length="61845642" type="application/octet-stream" sparkle:edSignature="olpvnZttQKLgFQ9IxLcy/VitkqLpqK+7HM2+FslaTzAKk1oC259Zk8QtZbJStsshxLZwi9+TuclDfGZTd1PZDQ==" />
     </item>
   </channel>
 </rss>
