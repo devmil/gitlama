@@ -55,6 +55,7 @@
 ## Unreleased Beta
 
 - Show images a commit added or deleted in History, for local repositories and for those on another computer. The inspector asked for the file on both sides of the commit, so reading it from the side that lacks it failed and the whole comparison reported "The image could not be loaded." `repository_session_image_diff` now takes an optional path per side, as the working-tree call does, and leaves the missing side empty. The remote helper keeps its version.
+- Open files a commit added or deleted in the external diff tool, and open any committed change of a repository on another computer there. The missing side was read from the commit that lacks it, which failed the launch; the tool now compares with an empty file. For remote sessions the preview, execute and cancel calls were unsupported since the Rust/QML rewrite although the menu offered the action; the remote backend now reads both sides through the change-source reads and runs the tool on private copies on this computer, which are deleted afterwards. The remote helper keeps its version.
 
 ## [1.0.0-beta.12] - 2026-12-25
 

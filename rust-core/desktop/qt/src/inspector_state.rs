@@ -758,11 +758,14 @@ mod inspector_state {
             old_revision: String,
             new_revision: String,
             old_path: String,
-            new_path: String,
+            path: String,
+            kind: String,
         ) {
             let Some(commands) = &self.commands else {
                 return;
             };
+            let change =
+                gitlama_workbench::inspector_actions::change_sides(&kind, &old_path, &path);
             let old_revision = (!old_revision.is_empty()).then_some(old_revision);
             commands.post(move |driver| {
                 let Some(services) = driver.app.services() else {
@@ -771,7 +774,7 @@ mod inspector_state {
                 let actions = Rc::clone(&services.inspector_actions);
                 rt::spawn_detached(async move {
                     actions
-                        .external_diff(old_revision, new_revision, old_path, new_path)
+                        .external_diff(old_revision, new_revision, change)
                         .await
                 });
             });

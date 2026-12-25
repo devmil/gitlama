@@ -118,7 +118,7 @@ Rectangle {
                 return
             }
             case "externalDiff":
-                inspector.bridge.externalDiff(target.base ?? "", commit, file.oldPath.length > 0 ? file.oldPath : path, path); return
+                inspector.bridge.externalDiff(target.base ?? "", commit, file.oldPath ?? "", path, file.kind ?? ""); return
             case "openExternally": Store.workflows.openTool("editor", path); return
             case "revealInFileBrowser": Store.workflows.openTool("fileManager", path); return
             case "copyPath": Store.actions.copyText(path, L10n.t("filePathCopied")); return

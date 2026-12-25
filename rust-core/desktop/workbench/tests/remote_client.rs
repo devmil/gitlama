@@ -240,6 +240,95 @@ fn reads_image_changes(
     assert!(repository.join("added.png").is_file(), "reads only");
 }
 
+/// A diff tool runs here, on private copies of what the helper returned.
+#[cfg(unix)]
+fn opens_an_external_diff(
+    runtime: &Runtime,
+    calls: &Rc<dyn SessionCalls>,
+    session: u64,
+    images: &[Vec<u8>; 3],
+    [first, second]: [String; 2],
+) {
+    use gitlama_contract::integrations::{
+        NativeIntegrationDefinition, NativeIntegrationExecution, NativeIntegrationExecutionState,
+        NativeIntegrationKind, NativeIntegrationLaunchMode,
+    };
+    let preview = |sides: (Option<Vec<u8>>, Option<Vec<u8>>)| {
+        run(
+            runtime,
+            calls.repository_session_commit_external_diff_preview(
+                session,
+                1,
+                Some(first.clone()),
+                second.clone(),
+                sides.0,
+                sides.1,
+                NativeIntegrationDefinition {
+                    id: "fixture".to_owned(),
+                    kind: NativeIntegrationKind::DiffTool,
+                    executable: NativePathIdentity {
+                        platform: NativePathPlatform::Unix,
+                        units: "/bin/sh".bytes().map(u16::from).collect(),
+                        remote: None,
+                    },
+                    arguments: ["-c", "test -f \"$0\" && test -f \"$1\""]
+                        .into_iter()
+                        .chain(["{diff_left}", "{diff_right}"])
+                        .map(str::to_owned)
+                        .collect(),
+                    execution: NativeIntegrationExecution::Direct,
+                    launch_mode: NativeIntegrationLaunchMode::Wait,
+                    requires_confirmation: true,
+                    timeout_seconds: 30,
+                },
+            ),
+        )
+        .expect("a call the remote backend serves")
+        .preview
+        .expect("a preview")
+    };
+    let sides = gitlama_workbench::inspector_actions::change_sides;
+    for (kind, path, old, new) in [
+        (
+            "modified",
+            "image.png",
+            images[0].as_slice(),
+            images[1].as_slice(),
+        ),
+        ("added", "new.png", &[], &images[1]),
+        ("deleted", "old.png", &images[0], &[]),
+    ] {
+        let shown = preview(sides(kind, path, path));
+        let copies = [&shown.arguments[2], &shown.arguments[3]].map(PathBuf::from);
+        assert!(
+            std::fs::read(&copies[0]).unwrap() == old,
+            "{kind}: old side"
+        );
+        assert!(
+            std::fs::read(&copies[1]).unwrap() == new,
+            "{kind}: new side"
+        );
+        let ran = run(
+            runtime,
+            calls.repository_session_integration_execute(session, 1, shown.token, true),
+        )
+        .unwrap();
+        assert_eq!(ran.state, NativeIntegrationExecutionState::Completed);
+        assert!(
+            !copies[0].exists() && !copies[1].exists(),
+            "copies are gone"
+        );
+    }
+    let declined = preview(sides("added", "", "new.png"));
+    let canceled = run(
+        runtime,
+        calls.repository_session_integration_cancel(session, 1, declined.token),
+    )
+    .unwrap();
+    assert!(canceled.accepted);
+    assert!(!Path::new(&declined.arguments[3]).exists());
+}
+
 #[test]
 fn the_client_reads_and_writes_through_the_real_helper() {
     let Some(helper) = helper() else {
@@ -385,8 +474,10 @@ fn the_client_reads_and_writes_through_the_real_helper() {
         session.session_id,
         &repository,
         &images,
-        revisions,
+        revisions.clone(),
     );
+    #[cfg(unix)]
+    opens_an_external_diff(&runtime, &calls, session.session_id, &images, revisions);
 
     // Events arrive as publications and drain locally.
     let deadline = Instant::now() + Duration::from_secs(20);

@@ -1,7 +1,10 @@
 {
   "comment": "The native API functions a repository session backend serves: the local backend forwards them in process, the remote backend sends the surface ones to the helper. tooling/remote_wire/generate_calls.py generates the seam from this list. The composed calls are no helper methods: the remote backend builds them by hand from helper reads and work on this computer.",
   "composed": [
+    "repository_session_commit_external_diff_preview",
     "repository_session_image_diff",
+    "repository_session_integration_cancel",
+    "repository_session_integration_execute",
     "repository_session_working_image_diff"
   ],
   "calls": [

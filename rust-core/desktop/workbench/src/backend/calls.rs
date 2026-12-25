@@ -4812,12 +4812,15 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
         new_path: Option<Vec<u8>>,
         configured: NativeIntegrationDefinition,
     ) -> LocalBoxFuture<'static, CallResult<NativeIntegrationPreviewResult>> {
-        async {
-            Err(CallError::Unsupported(
-                "repository_session_commit_external_diff_preview",
-            ))
-        }
-        .boxed_local()
+        self.custom.repository_session_commit_external_diff_preview(
+            session_id,
+            generation,
+            old_revision,
+            new_revision,
+            old_path,
+            new_path,
+            configured,
+        )
     }
     fn repository_session_commit_file_content(
         &self,
@@ -5581,12 +5584,8 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
         generation: u64,
         token: u64,
     ) -> LocalBoxFuture<'static, CallResult<NativeRepositoryCommandResult>> {
-        async {
-            Err(CallError::Unsupported(
-                "repository_session_integration_cancel",
-            ))
-        }
-        .boxed_local()
+        self.custom
+            .repository_session_integration_cancel(session_id, generation, token)
     }
     fn repository_session_integration_execute(
         &self,
@@ -5595,12 +5594,8 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
         token: u64,
         confirmed: bool,
     ) -> LocalBoxFuture<'static, CallResult<NativeIntegrationExecutionResult>> {
-        async {
-            Err(CallError::Unsupported(
-                "repository_session_integration_execute",
-            ))
-        }
-        .boxed_local()
+        self.custom
+            .repository_session_integration_execute(session_id, generation, token, confirmed)
     }
     fn repository_session_integration_preview(
         &self,
@@ -6404,6 +6399,16 @@ pub trait RemoteCustom {
         generation: u64,
         token: u64,
     ) -> LocalBoxFuture<'static, CallResult<NativeCommitExecutionResult>>;
+    fn repository_session_commit_external_diff_preview(
+        &self,
+        session_id: u64,
+        generation: u64,
+        old_revision: Option<String>,
+        new_revision: String,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
+        configured: NativeIntegrationDefinition,
+    ) -> LocalBoxFuture<'static, CallResult<NativeIntegrationPreviewResult>>;
     fn repository_session_commit_preview(
         &self,
         session_id: u64,
@@ -6512,6 +6517,19 @@ pub trait RemoteCustom {
         new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>>;
+    fn repository_session_integration_cancel(
+        &self,
+        session_id: u64,
+        generation: u64,
+        token: u64,
+    ) -> LocalBoxFuture<'static, CallResult<NativeRepositoryCommandResult>>;
+    fn repository_session_integration_execute(
+        &self,
+        session_id: u64,
+        generation: u64,
+        token: u64,
+        confirmed: bool,
+    ) -> LocalBoxFuture<'static, CallResult<NativeIntegrationExecutionResult>>;
     fn repository_session_named_snapshot_branch(
         &self,
         session_id: u64,
