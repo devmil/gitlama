@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+- Show images a commit added or deleted in History, for local repositories and for those on another computer. The inspector asked for the file on both sides of the commit, so reading it from the side that lacks it failed and the whole comparison reported "The image could not be loaded." `repository_session_image_diff` now takes an optional path per side, as the working-tree call does, and leaves the missing side empty. The remote helper keeps its version.
+
 ## [1.0.0-beta.12] - 2026-12-25
 
 - Show image previews of repositories on another computer again, in Changes and in History. The Rust/QML rewrite left `repository_session_image_diff` and `repository_session_working_image_diff` unsupported for remote sessions, so every remote image reported "The image could not be loaded." The remote backend now composes both from the helper's existing change-source reads: it fetches the stored bytes of each side in pages of at most 1 MiB and decodes them on this computer, as the protocol intends. A failed image diff now records the `image_diff_failed` diagnostic with its failure code. The remote helper keeps its version.

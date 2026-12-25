@@ -1163,8 +1163,8 @@ mod session_tests {
             782,
             None,
             second.clone(),
-            b"binary.bin".to_vec(),
-            b"binary.bin".to_vec(),
+            Some(b"binary.bin".to_vec()),
+            Some(b"binary.bin".to_vec()),
             1024,
         );
         assert!(image_content.failure.is_none());

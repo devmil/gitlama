@@ -532,8 +532,8 @@ pub trait SessionCalls {
         generation: u64,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>>;
     fn repository_session_inspect_index_lock(
@@ -2124,8 +2124,8 @@ impl SessionCalls for LocalCalls {
         generation: u64,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
         async move {
@@ -5533,8 +5533,8 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
         generation: u64,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
         self.custom.repository_session_image_diff(
@@ -6508,8 +6508,8 @@ pub trait RemoteCustom {
         generation: u64,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>>;
     fn repository_session_named_snapshot_branch(
@@ -7780,8 +7780,8 @@ impl<R: CallRouter + 'static> SessionCalls for RoutedCalls<R> {
         generation: u64,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
         match self.router.for_session(session_id) {

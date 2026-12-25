@@ -528,7 +528,8 @@ mod inspector_state {
         }
 
         /// Decodes both sides of an image change of the shown diff: answered
-        /// by `image_diff_loaded` with `key`.
+        /// by `image_diff_loaded` with `key`. An added or deleted image has an
+        /// empty path on the side it is missing from.
         #[qslot]
         fn load_image_diff(&self, key: String, old_path: String, new_path: String) {
             let (target, this) = (self.service.clone(), self.this.clone());
@@ -547,18 +548,8 @@ mod inspector_state {
                     .and_then(std::rc::Weak::upgrade)
                     .unwrap_or_else(|| Rc::clone(&driver.inspector));
                 rt::spawn_detached(async move {
-                    let old = if old_path.is_empty() {
-                        new_path.clone()
-                    } else {
-                        old_path
-                    };
-                    let new = if new_path.is_empty() {
-                        old.clone()
-                    } else {
-                        new_path
-                    };
                     let result = inspector
-                        .image_diff(path_bytes(&old), path_bytes(&new))
+                        .image_diff(side_path(&old_path), side_path(&new_path))
                         .await;
                     let value =
                         rt::blocking(move || gitlama_workbench::images::image_diff_value(result))
@@ -997,6 +988,11 @@ pub fn attach_row_models(state: &Rc<std::cell::RefCell<InspectorState>>) {
     shown.all_rows = Some(all);
 }
 
+/// The path of one side of a change; an empty one means the file is missing there.
+fn side_path(path: &str) -> Option<Vec<u8>> {
+    (!path.is_empty()).then(|| path_bytes(path))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1013,6 +1009,12 @@ mod tests {
             old_path: path.as_bytes().to_vec(),
             new_path: path.as_bytes().to_vec(),
         }
+    }
+
+    #[test]
+    fn an_added_or_deleted_image_has_no_path_on_its_missing_side() {
+        assert_eq!(side_path(""), None);
+        assert_eq!(side_path("a.png"), Some(b"a.png".to_vec()));
     }
 
     /// QML delegates require every role: a row missing one (or carrying a key the

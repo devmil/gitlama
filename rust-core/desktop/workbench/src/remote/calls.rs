@@ -972,8 +972,8 @@ impl RemoteCustom for RemoteSessions {
         generation: u64,
         old_revision: Option<String>,
         new_revision: String,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
         let this = self;
@@ -984,8 +984,8 @@ impl RemoteCustom for RemoteSessions {
                 generation,
                 old_revision,
                 new_revision,
-                Some(old_path),
-                Some(new_path),
+                old_path,
+                new_path,
                 byte_limit,
             )
             .await?;

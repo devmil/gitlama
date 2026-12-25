@@ -654,21 +654,22 @@ pub fn repository_session_working_diff_page(
     }
 }
 
+/// Decodes the image sides of a file changed between commits; a missing path has no side.
 #[must_use]
 pub fn repository_session_image_diff(
     session_id: u64,
     generation: u64,
     old_revision: Option<String>,
     new_revision: String,
-    old_path: Vec<u8>,
-    new_path: Vec<u8>,
+    old_path: Option<Vec<u8>>,
+    new_path: Option<Vec<u8>>,
     byte_limit: u32,
 ) -> NativeImageDiffResult {
     match commit_change_sides(
         old_revision,
         new_revision,
-        Some(old_path),
-        Some(new_path),
+        old_path,
+        new_path,
         byte_limit,
         IMAGE_BYTES,
     ) {

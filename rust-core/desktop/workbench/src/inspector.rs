@@ -1727,11 +1727,12 @@ impl InspectorService {
         Ok(())
     }
 
-    /// The images of an image change of the shown diff, for the image diff.
+    /// The images of an image change of the shown diff, for the image diff. An added image has
+    /// no old path and a deleted one no new path; that side stays empty.
     pub async fn image_diff(
         &self,
-        old_path: Vec<u8>,
-        new_path: Vec<u8>,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
     ) -> Option<gitlama_contract::dto::NativeImageDiffResult> {
         let (identity, source) = {
             let inner = self.inner.borrow();
