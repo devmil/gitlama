@@ -51,6 +51,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.12] - 2026-12-25
+
 - Images in repositories on another computer show their preview again, in Changes and in History. Hosts keep the GitLama helper they have.
 - This version also brings everything listed under 1.0.0-beta.11, which was prepared but never published: smoother window resizing, and tabs of identically named repositories on different remote accounts stay separate.
 

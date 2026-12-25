@@ -54,6 +54,8 @@
 
 ## Unreleased Beta
 
+## [1.0.0-beta.12] - 2026-12-25
+
 - Show image previews of repositories on another computer again, in Changes and in History. The Rust/QML rewrite left `repository_session_image_diff` and `repository_session_working_image_diff` unsupported for remote sessions, so every remote image reported "The image could not be loaded." The remote backend now composes both from the helper's existing change-source reads: it fetches the stored bytes of each side in pages of at most 1 MiB and decodes them on this computer, as the protocol intends. A failed image diff now records the `image_diff_failed` diagnostic with its failure code. The remote helper keeps its version.
 
 ## [1.0.0-beta.11] - 2026-12-22
