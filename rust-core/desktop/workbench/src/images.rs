@@ -3,21 +3,49 @@
 //! re-encoded as PNG data URLs, so QML never sniffs a media type or renders
 //! active SVG content.
 
+use crate::backend::CallResult;
+use crate::session::{FailureCode, SessionError};
 use base64::Engine;
+use gitlama_contract::dto::NativeImageDiffResult;
 use image::{ImageBuffer, Rgba, imageops::FilterType};
+
+/// Decodes image bytes outside a local session. The decoder refuses a request while another
+/// runs, so these take turns.
+pub fn decode_pair(old: Option<Vec<u8>>, new: Option<Vec<u8>>) -> NativeImageDiffResult {
+    static DECODING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = DECODING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    gitlama_core::api::image_decode_pair(old, new)
+}
+
+/// The answer of an image diff call; a failure is recorded under `component` by its code.
+pub fn image_diff_answer(
+    component: &str,
+    session_id: u64,
+    answer: CallResult<NativeImageDiffResult>,
+) -> Option<NativeImageDiffResult> {
+    let failure = match &answer {
+        Ok(result) => result.failure.as_ref().map(FailureCode::from),
+        Err(error) => Some(SessionError::from(error.clone()).code()),
+    };
+    if let Some(failure) = failure {
+        crate::diagnostics::warning(
+            component,
+            "image_diff_failed",
+            &[
+                ("session_id", session_id.into()),
+                ("failure", failure.name().into()),
+            ],
+        );
+    }
+    answer.ok()
+}
 
 /// Decodes `bytes` and returns a PNG data URL at most `max_side` pixels on
 /// its longer side; None when the bytes are not a supported image.
 pub fn png_data_url(bytes: Vec<u8>, max_side: u32) -> Option<String> {
-    // Decodes outside a session share one cancellation slot: a second decode
-    // cancels the first, so they run one at a time.
-    static DECODING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let result = {
-        let _turn = DECODING
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        gitlama_core::api::image_decode_pair(None, Some(bytes))
-    };
+    let result = decode_pair(None, Some(bytes));
     if result.failure.is_some() || result.decode_failure.is_some() {
         return None;
     }
@@ -61,9 +89,7 @@ pub fn decoded_data_url(
 
 /// An image diff as the presentation shows it: {failed, decodeFailure,
 /// old: {url, width, height, bytes} | null, new: ...}.
-pub fn image_diff_value(
-    result: Option<gitlama_contract::dto::NativeImageDiffResult>,
-) -> serde_json::Value {
+pub fn image_diff_value(result: Option<NativeImageDiffResult>) -> serde_json::Value {
     use gitlama_contract::image_decoder::NativeImageDecodeFailureKind as Failure;
     let Some(result) = result.filter(|result| result.failure.is_none()) else {
         return serde_json::json!({"failed": true});
@@ -104,6 +130,21 @@ mod tests {
             .unwrap();
         let url = png_data_url(png, 64).unwrap();
         assert!(url.starts_with("data:image/png;base64,"));
+    }
+
+    #[test]
+    fn a_call_that_never_reached_the_core_is_a_failed_image() {
+        let answer = image_diff_answer(
+            "Test",
+            1,
+            Err(crate::backend::CallError::Transport(
+                "disconnected".to_owned(),
+            )),
+        );
+        assert_eq!(
+            image_diff_value(answer),
+            serde_json::json!({"failed": true})
+        );
     }
 
     #[test]

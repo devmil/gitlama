@@ -442,7 +442,7 @@ mod changes_state {
                 let shared = Rc::clone(&driver.changes);
                 let side = detail_key.side;
                 rt::spawn_detached(async move {
-                    let result = calls
+                    let answer = calls
                         .repository_session_working_image_diff(
                             identity.native_id,
                             identity.generation,
@@ -451,8 +451,12 @@ mod changes_state {
                             new_path,
                             8 * 1024 * 1024,
                         )
-                        .await
-                        .ok();
+                        .await;
+                    let result = gitlama_workbench::images::image_diff_answer(
+                        "WorkingDiff",
+                        identity.native_id,
+                        answer,
+                    );
                     let value =
                         rt::blocking(move || gitlama_workbench::images::image_diff_value(result))
                             .await;

@@ -1738,7 +1738,8 @@ impl InspectorService {
             (inner.identity?, inner.diff_source.clone()?)
         };
         let (commit, first_parent) = source;
-        self.calls
+        let answer = self
+            .calls
             .repository_session_image_diff(
                 identity.native_id,
                 identity.generation,
@@ -1748,8 +1749,8 @@ impl InspectorService {
                 new_path,
                 8 * 1024 * 1024,
             )
-            .await
-            .ok()
+            .await;
+        crate::images::image_diff_answer("Inspector", identity.native_id, answer)
     }
 
     /// Whether the shown diff reads a binary file as text.

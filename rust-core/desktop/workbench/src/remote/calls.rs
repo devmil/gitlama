@@ -5,6 +5,7 @@
 
 use super::channel::{CallFault, Channel};
 use super::protocol::Publication;
+use crate::backend::calls::wire_reads;
 use crate::backend::{
     CallError, CallResult, RemoteCalls, RemoteCustom, SessionCalls, WireTransport,
 };
@@ -963,6 +964,60 @@ impl RemoteCustom for RemoteSessions {
             self.mark(root);
         }
         value
+    }
+
+    fn repository_session_image_diff(
+        &self,
+        session_id: u64,
+        generation: u64,
+        old_revision: Option<String>,
+        new_revision: String,
+        old_path: Vec<u8>,
+        new_path: Vec<u8>,
+        byte_limit: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
+        let this = self;
+        boxed!(this, {
+            let source = wire_reads::repository_session_change_source(
+                this.transport(),
+                session_id,
+                generation,
+                old_revision,
+                new_revision,
+                Some(old_path),
+                Some(new_path),
+                byte_limit,
+            )
+            .await?;
+            this.image_diff(session_id, generation, source, byte_limit)
+                .await
+        })
+    }
+
+    fn repository_session_working_image_diff(
+        &self,
+        session_id: u64,
+        generation: u64,
+        side: NativeStagingSide,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
+        byte_limit: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
+        let this = self;
+        boxed!(this, {
+            let source = wire_reads::repository_session_working_change_source(
+                this.transport(),
+                session_id,
+                generation,
+                side,
+                old_path,
+                new_path,
+                byte_limit,
+            )
+            .await?;
+            this.image_diff(session_id, generation, source, byte_limit)
+                .await
+        })
     }
 
     fn repository_session_open(
@@ -2253,6 +2308,15 @@ impl RemoteCustom for RemoteSessions {
     }
 }
 
+fn image_failure(kind: NativeRepositoryFailureKind) -> NativeImageDiffResult {
+    NativeImageDiffResult {
+        old: None,
+        new: None,
+        decode_failure: None,
+        failure: Some(NativeRepositoryFailure { kind }),
+    }
+}
+
 fn stale_snapshot() -> NativeNamedSnapshotExecutionResult {
     NativeNamedSnapshotExecutionResult {
         state: NativeNamedSnapshotExecutionState::Stale,
@@ -2265,6 +2329,53 @@ fn stale_snapshot() -> NativeNamedSnapshotExecutionResult {
 }
 
 impl RemoteSessions {
+    /// Decodes an image change here: the helper has no image codecs, so it keeps the stored
+    /// bytes of both sides and this computer reads them page by page.
+    async fn image_diff(
+        &self,
+        session_id: u64,
+        generation: u64,
+        source: NativeChangeSourceResult,
+        byte_limit: u32,
+    ) -> CallResult<NativeImageDiffResult> {
+        if let Some(failure) = source.failure {
+            return Ok(image_failure(failure.kind));
+        }
+        let mut sides = [None, None];
+        for (side, (total, new_side)) in sides
+            .iter_mut()
+            .zip([(source.old_bytes, false), (source.new_bytes, true)])
+        {
+            let Some(total) = total else { continue };
+            if total > u64::from(byte_limit) {
+                return Ok(image_failure(NativeRepositoryFailureKind::TooLarge));
+            }
+            let mut bytes = Vec::new();
+            while (bytes.len() as u64) < total {
+                let page = wire_reads::repository_session_change_source_page(
+                    self.transport(),
+                    session_id,
+                    generation,
+                    source.token,
+                    new_side,
+                    bytes.len() as u64,
+                )
+                .await?;
+                if let Some(failure) = page.failure {
+                    return Ok(image_failure(failure.kind));
+                }
+                // A page that adds nothing would never finish.
+                if page.bytes.is_empty() || (bytes.len() + page.bytes.len()) as u64 > total {
+                    return Ok(image_failure(NativeRepositoryFailureKind::InvalidOutput));
+                }
+                bytes.extend_from_slice(&page.bytes);
+            }
+            *side = Some(bytes);
+        }
+        let [old, new] = sides;
+        Ok(crate::rt::blocking(move || crate::images::decode_pair(old, new)).await)
+    }
+
     fn snapshot(
         &self,
         session_id: u64,

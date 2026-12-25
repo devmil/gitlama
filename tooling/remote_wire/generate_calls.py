@@ -3,7 +3,8 @@
 
 Inputs:
 * rust-core/src/api.rs: the in-process facade's function signatures;
-* tooling/remote_wire/session_calls.json: the functions a session backend serves;
+* tooling/remote_wire/session_calls.json: the functions a session backend serves, and which of
+  them the remote backend composes from helper reads (they are no helper methods);
 * tooling/remote_wire/surface.json: which of them the remote helper executes;
 * rust-core/application/src/wire/generated.rs: the helper's read dispatcher, whose argument
   decoders and result encoders the client mirrors, so both sides use one codec.
@@ -13,7 +14,7 @@ Output: rust-core/desktop/workbench/src/backend/calls.rs with
 * `LocalCalls`, which runs the in-process facade on the blocking pool;
 * `wire_reads`, one client function per remote read method;
 * `RemoteCallsBase`, the remote backend's routing: read methods go to `wire_reads`, custom
-  methods to the hand-written `RemoteCustom` implementation, all others fail as unsupported;
+  and composed methods to the hand-written `RemoteCustom` implementation, all others fail as unsupported;
 * `RoutedCalls`, which hands each call to the backend of its session (or, for an open, of
   its path's authority) through a `CallRouter`; calls without either run locally.
 
@@ -174,9 +175,14 @@ def owned(param_type: str) -> str:
     return param_type
 
 
-def emit(functions: dict[str, Function], calls: list[str], surface: dict, arms: dict) -> str:
+def emit(
+    functions: dict[str, Function], calls: list[str], composed: set[str], surface: dict, arms: dict
+) -> str:
     read = set(surface["read"])
-    custom = set(surface["custom"])
+    helper_custom = set(surface["custom"])
+    if composed & (read | helper_custom):
+        raise GenerationError(f"composed calls are helper methods: {sorted(composed & (read | helper_custom))}")
+    custom = helper_custom | composed
     for name in calls:
         if name not in functions:
             raise GenerationError(f"session call {name} is not an api function")
@@ -345,10 +351,11 @@ def rustfmt(source: str) -> str:
 
 def main() -> int:
     functions = parse_api()
-    calls = json.loads(CALLS.read_text(encoding="utf-8"))["calls"]
+    session_calls = json.loads(CALLS.read_text(encoding="utf-8"))
+    calls, composed = session_calls["calls"], set(session_calls["composed"])
     surface = json.loads(SURFACE.read_text(encoding="utf-8"))
     arms = parse_dispatch()
-    text = rustfmt(emit(functions, calls, surface, arms))
+    text = rustfmt(emit(functions, calls, composed, surface, arms))
     if "--check" in sys.argv[1:]:
         if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != text:
             print(f"{OUTPUT.relative_to(ROOT)} is stale; run {Path(__file__).relative_to(ROOT)}", file=sys.stderr)
