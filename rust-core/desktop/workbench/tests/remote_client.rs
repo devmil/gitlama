@@ -77,6 +77,116 @@ fn run<T: 'static>(runtime: &Runtime, future: impl Future<Output = T> + 'static)
     result.borrow_mut().take().unwrap()
 }
 
+/// A PNG of incompressible noise, so its size follows from its dimensions.
+fn noise_png(side: u32, mut seed: u32) -> Vec<u8> {
+    let image = image::RgbaImage::from_fn(side, side, |_, _| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        let [red, green, blue, _] = seed.to_le_bytes();
+        image::Rgba([red, green, blue, 255])
+    });
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgba8(image)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    png
+}
+
+fn head(repository: &Path) -> String {
+    let output = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(repository)
+        .output()
+        .unwrap();
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+/// Image changes of a repository on another computer: the helper returns stored bytes in
+/// pages and this computer decodes them, for Changes and for History.
+fn reads_image_changes(
+    runtime: &Runtime,
+    calls: &Rc<dyn SessionCalls>,
+    session: u64,
+    repository: &Path,
+    [before, after, added]: &[Vec<u8>; 3],
+    [first, second]: [String; 2],
+) {
+    const LIMIT: u32 = 8 * 1024 * 1024;
+    assert!(added.len() > 1024 * 1024, "spans several pages");
+    let side = |image: &Option<gitlama_contract::image_decoder::NativeDecodedImage>| {
+        image
+            .as_ref()
+            .map(|image| (image.width, image.encoded_bytes))
+    };
+    let size = |png: &Vec<u8>, width: u32| Some((width, png.len() as u64));
+    let working = |old: Option<&str>, new: Option<&str>, limit: u32| {
+        run(
+            runtime,
+            calls.repository_session_working_image_diff(
+                session,
+                1,
+                NativeStagingSide::Unstaged,
+                old.map(|path| path.as_bytes().to_vec()),
+                new.map(|path| path.as_bytes().to_vec()),
+                limit,
+            ),
+        )
+        .expect("working image")
+    };
+
+    let untracked = working(None, Some("added.png"), LIMIT);
+    assert_eq!(untracked.failure, None);
+    assert_eq!(untracked.decode_failure, None);
+    assert_eq!(side(&untracked.old), None);
+    assert_eq!(side(&untracked.new), size(added, 700));
+    assert_eq!(
+        untracked.new.unwrap().rgba,
+        image::load_from_memory(added)
+            .unwrap()
+            .into_rgba8()
+            .into_raw(),
+        "the pages are joined in order"
+    );
+
+    let modified = working(Some("image.png"), Some("image.png"), LIMIT);
+    assert_eq!(modified.failure, None);
+    assert_eq!(side(&modified.old), size(after, 24));
+    assert_eq!(side(&modified.new), size(before, 16));
+
+    let refused = working(None, Some("added.png"), 1024);
+    assert!(refused.failure.is_some(), "larger than asked for");
+    assert!(refused.new.is_none());
+    let text = working(None, Some("README.md"), LIMIT);
+    assert_eq!(text.failure, None);
+    assert!(text.decode_failure.is_some(), "text is not an image");
+
+    let committed = |old: Option<String>, new: String| {
+        run(
+            runtime,
+            calls.repository_session_image_diff(
+                session,
+                1,
+                old,
+                new,
+                b"image.png".to_vec(),
+                b"image.png".to_vec(),
+                LIMIT,
+            ),
+        )
+        .expect("committed image")
+    };
+    let changed = committed(Some(first.clone()), second);
+    assert_eq!(changed.failure, None);
+    assert_eq!(side(&changed.old), size(before, 16));
+    assert_eq!(side(&changed.new), size(after, 24));
+    let root = committed(None, first);
+    assert_eq!(root.failure, None);
+    assert_eq!(side(&root.old), None);
+    assert_eq!(side(&root.new), size(before, 16));
+    assert!(repository.join("added.png").is_file(), "reads only");
+}
+
 #[test]
 fn the_client_reads_and_writes_through_the_real_helper() {
     let Some(helper) = helper() else {
@@ -99,8 +209,16 @@ fn the_client_reads_and_writes_through_the_real_helper() {
     );
     git(&repository, &["config", "commit.gpgsign", "false"]);
     std::fs::write(repository.join("README.md"), b"hello\n").unwrap();
+    let images = [noise_png(16, 1), noise_png(24, 2), noise_png(700, 3)];
+    std::fs::write(repository.join("image.png"), &images[0]).unwrap();
     git(&repository, &["add", "."]);
     git(&repository, &["commit", "-qm", "initial"]);
+    let first = head(&repository);
+    std::fs::write(repository.join("image.png"), &images[1]).unwrap();
+    git(&repository, &["commit", "-qam", "change the image"]);
+    let revisions = [first, head(&repository)];
+    std::fs::write(repository.join("image.png"), &images[0]).unwrap();
+    std::fs::write(repository.join("added.png"), &images[2]).unwrap();
     std::fs::write(repository.join("README.md"), b"hello\nworld\n").unwrap();
 
     let runtime = Runtime::install();
@@ -203,6 +321,15 @@ fn the_client_reads_and_writes_through_the_real_helper() {
     )
     .expect("history");
     assert!(history.failure.is_none());
+
+    reads_image_changes(
+        &runtime,
+        &calls,
+        session.session_id,
+        &repository,
+        &images,
+        revisions,
+    );
 
     // Events arrive as publications and drain locally.
     let deadline = Instant::now() + Duration::from_secs(20);

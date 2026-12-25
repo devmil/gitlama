@@ -51,6 +51,9 @@
 
 ## Unreleased Beta
 
+- Images in repositories on another computer show their preview again, in Changes and in History. Hosts keep the GitLama helper they have.
+- This version also brings everything listed under 1.0.0-beta.11, which was prepared but never published: smoother window resizing, and tabs of identically named repositories on different remote accounts stay separate.
+
 ## [1.0.0-beta.11] - 2026-12-22
 
 - Resizing the window is noticeably smoother, especially on high-DPI displays and with both History and Changes or a diff open: GitLama no longer repaints hidden image-diff checkerboards or re-lays out every commit and diff row on every pixel while you drag the window edge.

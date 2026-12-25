@@ -38,6 +38,9 @@ capture is enabled, `FINE` events additionally record elapsed timings and item c
 repository open/close stages, snapshot updates, History preview and completion, commit
 inspection, commit and working diff loads, diff/syntax pages and sidebar inventory reloads.
 
+An image comparison that cannot be loaded records `image_diff_failed` (component `WorkingDiff`
+or `Inspector`) with its failure code, for local and remote repositories.
+
 Settings → Diagnostics shows the controls. Preview renders the export (application, version
 and platform, then the events); Save writes it to the file chosen in the platform dialog, and
 on macOS and Windows Share offers the text to the platform's share sheet without writing a

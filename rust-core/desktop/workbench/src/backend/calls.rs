@@ -5537,7 +5537,15 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
         new_path: Vec<u8>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
-        async { Err(CallError::Unsupported("repository_session_image_diff")) }.boxed_local()
+        self.custom.repository_session_image_diff(
+            session_id,
+            generation,
+            old_revision,
+            new_revision,
+            old_path,
+            new_path,
+            byte_limit,
+        )
     }
     fn repository_session_inspect_index_lock(
         &self,
@@ -6352,12 +6360,9 @@ impl<C: RemoteCustom + 'static> SessionCalls for RemoteCalls<C> {
         new_path: Option<Vec<u8>>,
         byte_limit: u32,
     ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>> {
-        async {
-            Err(CallError::Unsupported(
-                "repository_session_working_image_diff",
-            ))
-        }
-        .boxed_local()
+        self.custom.repository_session_working_image_diff(
+            session_id, generation, side, old_path, new_path, byte_limit,
+        )
     }
 }
 
@@ -6497,6 +6502,16 @@ pub trait RemoteCustom {
         generation: u64,
         request: NativeHistoryMutationRequest,
     ) -> LocalBoxFuture<'static, CallResult<NativeHistoryMutationPreviewResult>>;
+    fn repository_session_image_diff(
+        &self,
+        session_id: u64,
+        generation: u64,
+        old_revision: Option<String>,
+        new_revision: String,
+        old_path: Vec<u8>,
+        new_path: Vec<u8>,
+        byte_limit: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>>;
     fn repository_session_named_snapshot_branch(
         &self,
         session_id: u64,
@@ -6660,6 +6675,15 @@ pub trait RemoteCustom {
         generation: u64,
         request: NativeTransferRequest,
     ) -> LocalBoxFuture<'static, CallResult<NativeTransferPreviewResult>>;
+    fn repository_session_working_image_diff(
+        &self,
+        session_id: u64,
+        generation: u64,
+        side: NativeStagingSide,
+        old_path: Option<Vec<u8>>,
+        new_path: Option<Vec<u8>>,
+        byte_limit: u32,
+    ) -> LocalBoxFuture<'static, CallResult<NativeImageDiffResult>>;
 }
 
 /// Where a call runs: the backend of a session or of a path's authority.
