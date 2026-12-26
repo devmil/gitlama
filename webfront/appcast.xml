@@ -6,6 +6,16 @@
     <description>GitLama updates for macOS</description>
     <language>en</language>
     <item>
+      <title>GitLama 1.0.0-beta.13</title>
+      <link>https://devmil.de/gitlama/releases.html</link>
+      <sparkle:version>82</sparkle:version>
+      <sparkle:shortVersionString>1.0.0-beta.13</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.4</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;ul&gt;&lt;li&gt;Images that a commit added or deleted now show their preview in History, in repositories on this and on another computer. Hosts keep the GitLama helper they have.&lt;/li&gt;&lt;li&gt;&amp;quot;Open in external diff tool&amp;quot; in History now works for files a commit added or deleted, and for repositories on another computer.&lt;/li&gt;&lt;/ul&gt;</description>
+      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.13-82/GitLama-1.0.0-beta.13-82-macos-arm64.dmg" length="63443801" type="application/octet-stream" sparkle:edSignature="DqPOuxFfxrpsBOeZP7ma1w/YFjQ3E9vpbmqUvwf0Jd1qDO7K05JJLLCeS0FKdVz2rQuyQ5vLrM+ExJYChi9oBA==" />
+    </item>
+    <item>
       <title>GitLama 1.0.0-beta.12</title>
       <link>https://devmil.de/gitlama/releases.html</link>
       <sparkle:version>81</sparkle:version>
@@ -44,16 +54,6 @@
       <sparkle:channel>beta</sparkle:channel>
       <description>&lt;ul&gt;&lt;li&gt;A repository with a second worktree no longer refreshes over and over while it is open, which filled the Logbook with &amp;quot;Refresh repository&amp;quot; entries. Hosts receive a new GitLama helper.&lt;/li&gt;&lt;/ul&gt;</description>
       <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.8-77/GitLama-1.0.0-beta.8-77-macos-arm64.dmg" length="63030336" type="application/octet-stream" sparkle:edSignature="tkJCCKd+t0mvTBjxSVFIVDwpqgKLCCyULWFRSzgqLCEsQyDQddBvpduP8lRQIkO5LjFs295+sLTt4/BBIndhCQ==" />
-    </item>
-    <item>
-      <title>GitLama 1.0.0-beta.7</title>
-      <link>https://devmil.de/gitlama/releases.html</link>
-      <sparkle:version>76</sparkle:version>
-      <sparkle:shortVersionString>1.0.0-beta.7</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <description>&lt;ul&gt;&lt;li&gt;Reuse an earlier commit message: press Up in an empty commit subject to step through recent messages, or pick one from the new history button in the subject field. Down or Escape brings back what you had typed.&lt;/li&gt;&lt;li&gt;Relative dates in History, such as &amp;quot;5 minutes ago&amp;quot;, now keep counting while GitLama is open instead of waiting for the history to reload.&lt;/li&gt;&lt;li&gt;Select and copy anything in a commit&amp;#x27;s details: its subject, hash, parents, author, dates and message.&lt;/li&gt;&lt;li&gt;Merging, pulling, rebasing, continuing or aborting a paused operation, applying a patch, bisecting and restoring a snapshot now show what GitLama is doing over the repository from the moment you start, including while it prepares, and keep other actions from interfering. After a few seconds it also shows how long the operation has been running.&lt;/li&gt;&lt;li&gt;Clicking an empty spot or a disabled button in the Logbook no longer clicks the history behind it.&lt;/li&gt;&lt;/ul&gt;</description>
-      <enclosure url="https://github.com/devmil/gitlama/releases/download/v1.0.0-beta.7-76/GitLama-1.0.0-beta.7-76-macos-arm64.dmg" length="63026679" type="application/octet-stream" sparkle:edSignature="I1ehGFRqOhSfpbo6OZbhFd4rWBinDRS1TPqKpwV+B5Kfz17XTBQgsXudwMNiX9u68xENgE00wUZ3VWy7Hn7mBw==" />
     </item>
   </channel>
 </rss>
